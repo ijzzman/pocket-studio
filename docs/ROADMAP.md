@@ -1,0 +1,86 @@
+# Pocket Studio — development roadmap
+
+Last updated: after Native Test 01 ran with working sound and touchscreen controls on the original 3DS XL, as reported by the owner. Audio stuttering was observed after several minutes. New 3DS XL testing is still needed. This is a living backlog, not a release schedule.
+
+## Product rules
+- Native 3DS sequencer/groovebox; MIDI-first, offline-first, with local preview tones.
+- Original and New 3DS XL support, with optional enhancements on the New model after profiling. Baseline 400 x 240 top (2D), 320 x 240 touch; no extra resolution on New 3DS XL.
+- Electribe EMX-1/ESX-1 and TR-style immediate step editing, extended to polyphony. Korg DS-10-inspired XY playing. Original visual design.
+- Fixed part lane and navigation. SEQ is home. Every sound/track selection and common edit is stylus-accessible. Hardware buttons are shortcuts, never the only way to edit.
+- Default eight parts: DRUMS, BASS, CHORDS, LEAD, PAD, ARP, SAMPLE 1, SAMPLE 2. Renameable; all MIDI by default, switchable sound source without losing notes. Part count is provisional.
+- No Wi-Fi for hardware MIDI. FBI QR installation for releases is fine. No firmware changes or system-file modification.
+- Preserve upstream licenses/attribution. Existing engine reuse remains an option; Native Test 01 is an original minimal C oscillator test, not a DESCRY fork.
+- Private book-derived rhythm grids are not part of this public repository.
+
+## Status key
+[X] baseline implemented (hardware confirmation only where explicitly reported).
+[~] partial, prototype only, or needs verification.
+[ ] outstanding.
+
+## P0 — reliability and native foundations
+- [X] GitHub source, native ARM compilation, CIA packaging, release and FBI QR workflow.
+- [X] Native launch, touchscreen control, audible output on original 3DS XL (owner report).
+- [ ] Verify on New 3DS XL, compare against original at identical pattern/load.
+- [ ] Eliminate stuttering and measure audio buffer starvation, synthesis time, graphics time and queue depth; stress-test sustained dense patterns and edits.
+- [ ] Audio-first scheduling; optimize per-cell note scans and full redraws; avoid file I/O, allocation and slow UI work in audio path. Consider separate prioritized audio worker with safe edit queue if simpler fixes insufficient.
+- [ ] Settings: sample rate/quality, buffer latency, graphics update rate, master level and diagnostic counters; defaults for both models; persist settings later.
+- [ ] Verify exact native framebuffers, fonts and pixel hit targets in future browser prototypes. Keep integer geometry and 1x/2x nearest-neighbor views.
+- [ ] Check pause/resume, HOME, sleep/wake, audio restart, safe exit and stuck notes.
+- [ ] Voice limits/stealing and maximum pattern load; profile rather than assume.
+- [ ] Keep old working CIA available and distinguish regression-tested from hardware-tested builds.
+
+## P1 — sequencer and layout
+- [X] Eight horizontal part selectors; native drum lane order BD SD LT MT HT RS CPS CB CY CH OH AC. Preserve abbreviations; AC is not a MIDI note.
+- [X] Native one-bar 12-pitch x 16-step note grid, XOX selected-step note toggles, separate drum triggers. Browser four-bar roll exists.
+- [X] Polyphonic event model, simultaneous notes and overlaps, integer-step note length; simple tone and basic drum playback; slide into a single sustained preceding voice; per-step accent and velocity 20/60/100/120. Verify all behaviours by ear on both consoles.
+- [X] Independent LAST 1–64 for every part; correct loop outline vs edit bar vs playhead; notes outside loop retained; empty parts idle. Native timing panel has division, FWD/REV/PING/RAND and swing.
+- [~] CLEAR, RND1 rhythm/notes, RND2 velocity/variation; define precise scope and algorithms later. Native undo is one-state swap, not full undo/redo history.
+- [ ] Permanent top tools and lower navigation, compact bitmap icons and short labels, consistent spacing/hitboxes; no changing meaning/position across screens. SEQ return, back/close in same location; consistent horizontal part strip. Context panels over editor, avoid menu maze.
+- [ ] True four-bar piano roll with 4/2/1-bar zoom; chromatic 12 visible rows plus octave scroll; shared notes with XOX/poly. Tap empty to add, tap existing to remove, hold/drag pitch/time, resize tail, stylus marquee, group move, audition. Distinguish tap from drag, no accidental delete.
+- [ ] XOX 16-step strip above selected-step chord/note editor on same screen; independent trigger, accent checkbox, slide and directly below accent four-detent velocity sliders; individual note velocity overrides.
+- [ ] Drum editor: 16 prominent buttons, groups of four, horizontal sound selectors; per-hit velocity/accent vs global AC, drum-specific roll/ratchet, flam, choke, microshift, probability. Optional matrix/grid view. Kit editing and performance/mutes.
+- [ ] Copy/paste merge/replace, duplicate selection/bar/part, repeat last paste, repeat xN, copy across parts/patterns, insert/delete bars, rotate, reverse, transpose, stretch/compress timing, clear scoped selection. Undo/redo transactions for gestures and takes.
+- [ ] Variable pattern lengths and meter, straight 16- and triplet 12-step grids; independent per-part speed/division, swing/groove, last step, direction, timing offsets; snap/free, microtiming, shift notes/steps, quantize during/after recording; probability, conditions, ratchets, gate, legato/ties and overlapping notes.
+- [ ] MIDI note-off bookkeeping; separate local mono glide, ties, external MIDI pitch bend/legato; prevent stuck notes on stop, mute, edits, pattern transitions or disconnect.
+- [ ] Parameter locks and automation (including Electribe-style motion sequencing); temporary variation/fill, pattern freeze, ghost notes, scale highlighting, capture performance, scenes and performance FX are optional proposed enhancements.
+
+## P2 — playing, recording and generative tools
+- [ ] Stylus keyboard with root/modes/scales and chromatic option, chord toggles: single notes, octaves, intervals, triads, seventh/suspended/extended chords, inversions/voice leading; bypass single-touch limitation.
+- [ ] DS-10-style XY repeat with rate on one axis, velocity/assignable parameter on other; latch/gate, beat divisions/free, real-time note repeat and overdub; record notes and optionally gestures.
+- [ ] Live recording, overdub and step recording, metronome/count-in, quantize after recording, undo take.
+- [ ] RND1/RND2 configurable per context; density, scale, root, range, interval weights, chord tones, rhythm density, syncopation, repetition, voice leading, velocity, gate, seed, preview/commit/cancel; randomize existing vs generate, live vs baked.
+- [ ] Per-MIDI-track ordered effect rack, choose effect by name, bypass, reorder, effect-specific controls, automation and saved presets. Arp (up/down/up-down/as-played, weighted/random, octave/rate/gate, chord/scale-degree aware), chord generator, scale quantizer, transpose, strum, note repeat, ratchet, MIDI delay/echo, velocity processing, probability, timing humanize, CC LFO/remap.
+- [ ] Live effects can be temporary or recorded/baked; raw vs processed note output and deterministic seed; bounded processing and no stuck notes.
+
+## P3 — projects, drum library and interoperability
+- [ ] Save/load named projects and patterns, SD data directory, autosave/backup/recovery, versioned data format, settings persistence. No existing music overwritten.
+- [ ] Pattern/clip arrangement, bar-quantized launch, chaining, song mode, breaks and fill return, duplicate/reorder, scenes and mute/solo.
+- [ ] Drum pattern browser searchable by style, rhythm/break, meter and length. Import owner's private rhythm library from supplied pages only, verify each against originals, support 16- and 12-step patterns and chaining; do not publicly distribute the book-derived collection.
+- [ ] Standard MIDI file import/export; Type 1 conductor tempo/meter, stable track names, channels, note timing/length/velocity and supported CC. Single part, pattern, whole song; raw vs baked MIDI FX; combined drum channel 10 or separate named drum lanes; configurable note mapping.
+- [ ] Matching DAW track/kit templates with BD, SD, LT, MT, HT, RS, CPS, CB, CY, CH, OH. Exact DAW and instrument mapping still to choose. WAV mix and stems later.
+
+## P4 — instruments and audio
+- [~] Simple built-in tone/drum preview in native test. Keep sound controls simple while validating sequencer; not a true GM bank, sampler or external MIDI output.
+- [ ] MIDI mode with local preview presets and optional external output; MIDI channel/bank/program, CC mapping, local monitor and panic.
+- [ ] Synth mode: basic presets, oscillator/envelope/filter/level controls and basic FX. Evaluate DESCRY or another licensed, proven low-cost engine on actual hardware; do not assume New-only code runs on old 3DS. Evaluate lightweight sound bank and license.
+- [ ] Sampler mode: SD WAV import, mic recording, resample, waveform zoom, start/end trim, loop/one-shot, reverse, slicing/chopping, tune, envelope, normalization/fades, gain, filter, choke and kit mapping; MP3 later if performance allows.
+- [ ] Mixer volume/pan/mute/solo, master, meters; filter/drive/distortion/bitcrush/EQ, delay/reverb/chorus and sends, per-sound/part FX assignments and preset recall; profile before adding heavy DSP.
+
+## Parallel research — wired MIDI
+- [ ] Physical cable to external synth is a requirement. No Wi-Fi MIDI substitution.
+- [ ] Verify a powered audio-data decoder to standard DIN/TRS MIDI OUT (or appropriate USB MIDI role), bandwidth, clock jitter, latency, buffer timing and electrical compatibility. A passive 3.5 mm TRS-to-MIDI cable cannot convert headphone audio to MIDI.
+- [ ] Test one-way notes, note-off, CC, transport and clock first; panic/timeout and dense chord/ratchet tests. Stereo vs one-channel audio/data tradeoff; inbound MIDI needs separate verified path. No hardware purchases/modification until feasible.
+- [ ] Hardware-specific mapping and preset editors once instruments and protocols are chosen.
+
+## UI pixel budget and next design rules
+Bottom display 320 x 240, top 400 x 240. A practical starting partition: x=4..315 (312 px usable); y=4..23 global tools, 28..47 parts, 50..67 bar/length/pitch controls, 70..198 editing, 200..215 contextual controls, 218..235 navigation. One bar at a time: 16 columns x 18 px pitch, 12 rows x 10 px pitch; 2 px beat grouping/separators as space allows. Twelve instrument selectors in one row. Bitmap font at 1 pixel per source pixel; 5–6 px character advance, no high-DPI vector text pretending to be native. Use icons only when meaningful (play/stop, record, undo/redo, settings); keep LAST, R1/R2 and SEQ discoverable with clear upper-screen legend. Test hit targets on stylus, not mouse alone. Avoid 64-step editing at 4 px/step as default; upper overview can show all bars. These measurements are starting proposals, subject to physical testing.
+
+## Development order
+1. Performance test and true-pixel UI workshop.
+2. Finish core editing and timing; native/browser parity, project saving.
+3. Recording/keys/XY and MIDI export.
+4. Generative/MIDI FX, arrangements and private pattern library.
+5. Mixer, synth/sampler and effects as measured headroom permits.
+6. Wired MIDI feasibility in parallel; actual hardware integration only once validated.
+
+Acceptance: test original 3DS XL and New 3DS XL; several minutes of uninterrupted demo and a dense stress pattern, no audible drops, usable input, correct musical timing, zero observed empty-buffer events under normal load, and ability to recover/reinstall a previous release. Results are hardware-dependent; do not mark features complete merely because UI is visible.
