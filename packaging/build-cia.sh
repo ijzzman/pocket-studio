@@ -11,8 +11,8 @@ echo "e4259c08fe8944ebadd5f4b96f9a8603e5427338074cfc46323fbbc3410d51ed  $tool_di
 unzip -oj "$tool_dir/bannertool.zip" 'linux-x86_64/bannertool' -d "$tool_dir"
 chmod +x "$tool_dir/makerom" "$tool_dir/bannertool"
 python3 packaging/assets.py
-"$tool_dir/bannertool" makesmdh -s "Pocket Studio" -l "Pocket Studio Performance Test 02" -p "Pocket Studio" -i build/cia/icon.png -o build/cia/icon.icn
+"$tool_dir/bannertool" makesmdh -s "Pocket Studio" -l "Pocket Studio UI Test 03" -p "Pocket Studio" -i build/cia/icon.png -o build/cia/icon.icn
 "$tool_dir/bannertool" makebanner -i build/cia/banner.png -a build/cia/banner.wav -o build/cia/banner.bnr
-"$tool_dir/makerom" -f cia -target t -exefslogo -o dist/pocket-studio-test02.cia -elf build/pocket-studio.elf -rsf packaging/pocket-studio.rsf -icon build/cia/icon.icn -banner build/cia/banner.bnr -major 0 -minor 2 -micro 0
-python3 packaging/check-cia.py dist/pocket-studio-test02.cia
-(cd dist && sha256sum pocket-studio-test02.cia > SHA256SUMS.txt)
+"$tool_dir/makerom" -f cia -target t -exefslogo -o dist/pocket-studio-test03.cia -elf build/pocket-studio.elf -rsf packaging/pocket-studio.rsf -icon build/cia/icon.icn -banner build/cia/banner.bnr -major 0 -minor 3 -micro 0
+python3 packaging/check-cia.py dist/pocket-studio-test03.cia
+(cd dist && sha256sum pocket-studio-test03.cia > SHA256SUMS.txt)

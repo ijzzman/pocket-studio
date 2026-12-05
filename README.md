@@ -1,7 +1,13 @@
 # Pocket Studio
 Nintendo 3DS sequencer and groovebox
 
-## Native Test 02 (experimental performance test)
+## Native Test 03 (experimental UI test)
+
+- CFG (or SELECT): five themes, Lite/Dark/Minimal/VintageWIN/Vintage909. Native 5x7 and 10x14 Pocket Pixel font, identical touch geometry across themes. Theme selection is session-only. Minimal is strictly grayscale.
+- KEYS: scale/chord step entry using large pads; notes toggle at the displayed step. Live audition and recording are not yet implemented. SEQ/XOX/TIM retain the native editor; not all browser workshop screens are ported.
+- Test 02 audio engine and performance controls remain unchanged.
+
+### Performance test notes
 Native Test 01 successfully ran on the original 3DS XL with sound and touchscreen controls, as reported by the owner. Stuttering occurred after several minutes. This revision targets that issue; hardware measurements are still required.
 
 - Tap CFG (or SELECT) for performance settings. Default: 32 kHz PCM16, three 32 ms buffers, 30 Hz UI redraws. Input is still polled at VBlank.
@@ -14,7 +20,7 @@ Native Test 01 successfully ran on the original 3DS XL with sound and touchscree
 Full backlog: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Build and installation
-GitHub Actions runs portable C regression tests, devkitARM compilation, CIA packaging, structural checks and publishes experimental releases. The CIA shares the original homebrew title ID and increments its version. Keep Native Test 01's release for comparison; remove Test 02 before reinstalling the previous version if necessary. Neither test stores projects.
+GitHub Actions runs portable C regression tests, devkitARM compilation, CIA packaging, structural checks and publishes experimental releases. The CIA shares the original homebrew title ID and increments its version. Keep Native Tests 01 and 02 for comparison; remove Test 03 before reinstalling an older version if necessary. No test stores projects.
 Hardware verification on both 3DS generations is required.
 
 Source license not yet selected. Rasterized UI glyph attribution: FONT-LICENSE.txt.

@@ -34,9 +34,9 @@ jobs:
       - name: Upload compiled files
         uses: actions/upload-artifact@v4
         with:
-          name: Pocket-Studio-Native-Test02
+          name: Pocket-Studio-Native-Test03
           path: |
-            dist/pocket-studio-test02.cia
+            dist/pocket-studio-test03.cia
             dist/SHA256SUMS.txt
           if-no-files-found: error
   release:
@@ -48,7 +48,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Pocket-Studio-Native-Test02
+          name: Pocket-Studio-Native-Test03
           path: dist
       - name: Verify and publish experimental CIA
         env:
@@ -57,5 +57,5 @@ jobs:
         run: |
           cd dist
           sha256sum -c SHA256SUMS.txt
-          TAG="native-test02-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" pocket-studio-test02.cia SHA256SUMS.txt --repo "$GH_REPO" --target "$GITHUB_SHA" --title "Pocket Studio Performance Test 02 (build ${GITHUB_RUN_NUMBER})" --notes "Experimental performance test for modded 3DS consoles. CFG provides 16/24/32 kHz, three buffer sizes, UI FPS and diagnostic counters. Rate/buffer changes stop playback. Original Test 01 ran on old 3DS XL; this revision requires hardware retest. No project saving or external MIDI. CHECK loads the sound test; PLAY starts it. START exits." --prerelease
+          TAG="native-test03-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" pocket-studio-test03.cia SHA256SUMS.txt --repo "$GH_REPO" --target "$GITHUB_SHA" --title "Pocket Studio UI Test 03 (build ${GITHUB_RUN_NUMBER})" --notes "Experimental native theme and typography test. CFG selects Lite, Dark, Minimal, VintageWIN or Vintage909, with performance settings retained. KEYS is scale/chord step entry only. Same core audio engine as Test 02. Physical hardware retest required. No project saving, live keyboard audition/recording or external MIDI. CHECK loads the sound test; PLAY starts it. START exits." --prerelease
