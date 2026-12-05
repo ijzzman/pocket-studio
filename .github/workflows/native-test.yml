@@ -26,7 +26,9 @@ jobs:
           gcc -std=gnu11 -O2 -Wall -Wextra -fsanitize=undefined -fno-sanitize-recover=all -Iinclude tests/test_studio.c source/studio.c source/ui.c -lm -o /tmp/pocket-host-test
           /tmp/pocket-host-test
       - name: Compile for 3DS
-        run: docker run --rm -v "$PWD:/work" -w /work devkitpro/devkitarm:20260610 make -j2
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work devkitpro/devkitarm:20260610 make -j2
+          sudo chown -R "$(id -u):$(id -g)" build
       - name: Package native CIA
         run: bash packaging/build-cia.sh
       - name: Upload compiled files
