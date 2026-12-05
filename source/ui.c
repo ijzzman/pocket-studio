@@ -83,7 +83,8 @@ static void draw_controls(PSUI*u,PSStudio*s){char b[30];
  for(int j=0;j<9;j++){bool on=j==0||(j==1&&u->hist_pos)||(j==2&&u->hist_pos<u->hist_count)||(j==7&&u->clip_kind)||(j==8&&u->overlay==2);button_size(tool_x[j],4,tool_w[j],20,items[j],on,MINT,j<3?2:1);}
  for(int i=0;i<8;i++)button(4+i*39,PART_Y,37,PART_H,shortnames[i],i==u->part,colors[i]);
  for(int j=0;j<6;j++)button(4+52*j,218,50,20,nav_label[j],u->page==nav_page[j],MINT);
- if(u->page==4)return;if(u->page==3){
+ if(u->page==4)return;
+ if(u->page==3){
  for(int j=0;j<5;j++)button(4+j*63,50,60,21,(const char*[]){"LITE","DARK","MINIMAL","V-WIN","V-909"}[j],u->theme==(unsigned)j,MINT);
  text(5,83,"RATE",MUTED);text(5,110,"BUF",MUTED);text(5,137,"FPS",MUTED);
  for(int j=0;j<3;j++){button(78+j*80,76,77,22,(const char*[]){"16 kHz","24 kHz","32 kHz"}[j],s->rate==(unsigned[]){16000,24000,32000}[j],MINT);button(78+j*80,103,77,22,(const char*[]){"16 ms","32 ms","48 ms"}[j],u->buffer_mode==(unsigned)j,MINT);button(78+j*80,130,77,22,(const char*[]){"15","30","60"}[j],u->fps_mode==(unsigned)j,MINT);}
@@ -170,16 +171,15 @@ static void clear_scope(PSUI*u,PSStudio*s){
 static void transform_scope(PSUI*u,PSStudio*s,int shift,int pitch){
  PSTrack*t=&s->p.track[u->part];bool sel=u->part&&selection_count(u,t)>0;int q=u->bar*16;
  if(!u->part&&pitch)return;
- undo_save(u,s);
- if(!u->part&&u->lane==11){uint8_t old[16];for(int j=0;j<16;j++)old[j]=t->steps[q+j].accent;for(int j=0;j<16;j++)t->steps[q+(j+shift+16)%16].accent=old[j];return;}
+ if(!u->part&&u->lane==11){undo_save(u,s);uint8_t old[16];for(int j=0;j<16;j++)old[j]=t->steps[q+j].accent;for(int j=0;j<16;j++)t->steps[q+(j+shift+16)%16].accent=old[j];return;}
  /* Validate bounds and duplicates before committing the transform. */
  static PSTrack tmp;tmp=*t;
  for(unsigned i=0;i<t->count;i++){PSNote n=t->notes[i];if(!in_scope(u,n,sel)||(!u->part&&n.pitch!=ps_drum_pitch[u->lane]))continue;
  int st=shift?(sel?cl((int)n.step+shift,0,63):q+((int)n.step-q+shift+16)%16):n.step;
  int p=(int)n.pitch+pitch;if(p<0||p>127)return;
  tmp.notes[i]=(PSNote){st,p,cl(n.len,1,64-st)};}
- for(unsigned i=0;i<tmp.count;i++)for(unsigned j=i+1;j<tmp.count;j++)if(tmp.notes[i].step==tmp.notes[j].step&&tmp.notes[i].pitch==tmp.notes[j].pitch)return;
- *t=tmp;clear_sel(u);
+ uint8_t occupied[128][8]={{0}};for(unsigned i=0;i<tmp.count;i++){PSNote n=tmp.notes[i];uint8_t mask=(uint8_t)(1u<<(n.step%8));if(occupied[n.pitch][n.step/8]&mask)return;occupied[n.pitch][n.step/8]|=mask;}
+ undo_save(u,s);*t=tmp;clear_sel(u);
 }
 static void setlast(PSUI*u,PSStudio*s,int n){undo_save(u,s);s->p.track[u->part].last=cl(n,1,64);ps_reset_part(s,u->part);}
 static void vel(PSStep*a){a->vel=a->vel==20?60:a->vel==60?100:a->vel==100?120:20;}
@@ -218,7 +218,8 @@ void ui_touch_begin(PSUI*u,PSStudio*s,int x,int y){u->dragging=false;if(grid_tou
 void ui_touch_move(PSUI*u,int x,int y){if(u->dragging){u->x1=cl(x,28,315);u->y1=cl(y,GRID_Y,GRID_Y+GRID_H-1);}}
 void ui_touch_cancel(PSUI*u){u->dragging=false;}
 void ui_touch_end(PSUI*u,PSStudio*s,int x,int y){
- if(!u->dragging)return;ui_touch_move(u,x,y);u->dragging=false;
+ if(!u->dragging)return;
+ ui_touch_move(u,x,y);u->dragging=false;
  PSTrack*t=&s->p.track[u->part];int a=step_at(u,u->x0),z=step_at(u,u->x1),p=pitch_at(u,u->y0),p2=pitch_at(u,u->y1),mode=u->page==5?(int)u->tool:0;
  bool moved=(a!=z||p!=p2);int n=note_at(t,a,p);
  if(mode==1){clear_sel(u);if(!moved){if(n>=0){select_note(u,t->notes[n]);cursor(u,t->notes[n].step,p);}else cursor(u,a,p);}

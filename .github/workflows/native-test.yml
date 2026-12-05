@@ -8,6 +8,7 @@ on:
       - 'tests/**'
       - 'Makefile'
       - 'packaging/**'
+      - 'tools/preview/**'
       - '.github/workflows/native-test.yml'
   workflow_dispatch:
 permissions:
@@ -25,6 +26,13 @@ jobs:
         run: |
           gcc -std=gnu11 -O2 -Wall -Wextra -fsanitize=undefined -fno-sanitize-recover=all -Iinclude tests/test_studio.c source/studio.c source/ui.c -lm -o /tmp/pocket-host-test
           /tmp/pocket-host-test
+      - name: Build matching native-pixel HTML preview
+        run: |
+          if ! command -v clang >/dev/null || ! command -v wasm-ld >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y clang lld
+          fi
+          bash tools/preview/build.sh
       - name: Compile for 3DS
         run: |
           docker run --rm -v "$PWD:/work" -w /work devkitpro/devkitarm:20260610 make -j2
@@ -38,6 +46,7 @@ jobs:
           path: |
             dist/pocket-studio-test05.cia
             dist/SHA256SUMS.txt
+            dist/pocket-studio-preview.html
           if-no-files-found: error
   release:
     needs: build
@@ -58,4 +67,4 @@ jobs:
           cd dist
           sha256sum -c SHA256SUMS.txt
           TAG="native-test05-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" pocket-studio-test05.cia SHA256SUMS.txt --repo "$GH_REPO" --target "$GITHUB_SHA" --title "Pocket Studio Editing Test 05 (build ${GITHUB_RUN_NUMBER})" --notes "Native editing restoration: 1/2/4-bar ROLL, touch draw/move/resize, rectangle selection, CP/PS, 8-edit undo/redo, tools menu with CHECK/DEMO, duplicate, repeat paste and shift/transpose. Same audio engine and all five themes. Experimental, hardware retest required. No persistent projects, live keyboard audition/recording or external MIDI." --prerelease
+          gh release create "$TAG" pocket-studio-test05.cia pocket-studio-preview.html SHA256SUMS.txt --repo "$GH_REPO" --target "$GITHUB_SHA" --title "Pocket Studio Editing Test 05 (build ${GITHUB_RUN_NUMBER})" --notes "Native editing restoration: 1/2/4-bar ROLL, touch draw/move/resize, rectangle selection, CP/PS, 8-edit undo/redo, tools menu with CHECK/DEMO, duplicate, repeat paste and shift/transpose. Same audio engine and all five themes. Experimental, hardware retest required. No persistent projects, live keyboard audition/recording or external MIDI." --prerelease

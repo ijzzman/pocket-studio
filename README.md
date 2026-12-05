@@ -31,3 +31,6 @@ GitHub Actions runs portable C regression tests, devkitARM compilation, CIA pack
 Hardware verification on both 3DS generations is required.
 
 Source license not yet selected. Rasterized UI glyph attribution: FONT-LICENSE.txt.
+
+## Matching browser preview
+Each release includes a self-contained native-pixel HTML preview. See [tools/preview](tools/preview/README.md). It shares the same C renderer and editing/sequence engine, validates host/WASM pixels, and has an optional approximate Dark LCD look; no hardware performance claims follow from browser tests.

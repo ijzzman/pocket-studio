@@ -15,4 +15,4 @@ python3 packaging/assets.py
 "$tool_dir/bannertool" makebanner -i build/cia/banner.png -a build/cia/banner.wav -o build/cia/banner.bnr
 "$tool_dir/makerom" -f cia -target t -exefslogo -o dist/pocket-studio-test05.cia -elf build/pocket-studio.elf -rsf packaging/pocket-studio.rsf -icon build/cia/icon.icn -banner build/cia/banner.bnr -major 0 -minor 5 -micro 0
 python3 packaging/check-cia.py dist/pocket-studio-test05.cia
-(cd dist && sha256sum pocket-studio-test05.cia > SHA256SUMS.txt)
+(cd dist && sha256sum pocket-studio-test05.cia pocket-studio-preview.html > SHA256SUMS.txt)
