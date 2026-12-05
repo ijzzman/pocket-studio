@@ -1,4 +1,4 @@
-# Pocket Studio UI rules — draft v0.7.1
+# Pocket Studio UI rules — draft v0.7.2
 
 Browser design workshop only. Native implementation and stylus usability still need testing. Theme switching is a presentation change: no effect on sequence data, timing, audio or control locations.
 
@@ -11,6 +11,17 @@ Browser design workshop only. Native implementation and stylus usability still n
 - Dense grid exception: ~16–18 px step-column pitch and ~10–11 px note-row pitch; test with an actual stylus.
 - Keyboard pads should fill the remaining area. v0.7 uses ~50 × 64 px pads (6 columns, 2 rows).
 - Measure actual bounds, not scaled screenshots. Use space for important controls before adding more tools.
+
+### Sequencer spacing refinement (v0.7.2)
+Shared physical touchscreen rows, in half-open pixel coordinates:
+- Global transport: y=4–25 (21 px).
+- Part selector strip: y=28–44 (16 px, down from 21 px); retain 37 px width and all eight selectors.
+- Sequencer context buttons: y=47–61 (14 px); retain bar, editor mode, octave, SNAP and LAST controls.
+- POLY/ROLL step-number strip: y=64–75 (11 px), separate from context controls. Use the existing 5×7 glyphs; at one-bar zoom show 1–16, at two-/four-bar zoom mark 1/5/9/13 in each bar.
+- Note grid: approximately y=76–202 (126 px); retain the twelve rows. Note modifiers below it, navigation at y=216–236.
+- XOX reuses recovered space for taller numbered triggers; drum editor reuses it for taller sound selectors. No control removals.
+- Keep a minimum 2 px clearance between text and adjacent unrelated rows. Measure actual rendered pixel bounds, not pre-transform coordinates.
+- Browser checks passed on all five themes for part/context/header geometry, step selection, LAST, XOX, ROLL zooms and drum trigger interaction. This is a browser layout candidate, not yet ported to CIA or tested with a stylus.
 
 ## Typography
 Pocket Pixel: original fixed 5 × 7 bitmap glyph design, 6 px advance (7 px visible height). Two sizes only:
@@ -49,4 +60,4 @@ Short forms and color choices are provisional. Prefer readable and predictable o
 4. Test original 3DS XL and New 3DS XL before porting as defaults. Never trade audio stability for graphical complexity.
 5. Native code uses the same fixed font metrics, semantic palette roles and control geometry. Avoid redraw work simply because a theme changed; invalidate caches only as needed.
 
-v0.7.1 is the current visual candidate. Do not mark the UI rules as hardware-validated yet.
+v0.7.2 is the current visual candidate. Do not mark the UI rules as hardware-validated yet.
