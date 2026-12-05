@@ -29,6 +29,15 @@ Last updated: after Native Test 01 ran with working sound and touchscreen contro
 - [ ] Voice limits/stealing and maximum pattern load; profile rather than assume.
 - [ ] Keep old working CIA available and distinguish regression-tested from hardware-tested builds.
 
+## Performance policy — two hardware profiles, one instrument
+Agreed direction: original 3DS XL is the minimum target. Optimize for continuous playback before sound fidelity, and use the New 3DS XL for additional audio headroom. The older model should remain a complete MIDI sequencer with basic portable sound monitoring, not a feature-stripped sequencer. Lo-fi sound is an acceptable creative choice, but glitches are not.
+- Share project format, sequence engine, editing UI and MIDI behavior across both models. Hardware-specific quality settings must not change stored notes, timing, automation, MIDI export or intended external MIDI events. Wired MIDI output is still a feasibility task, not a working feature.
+- Provisional Classic profile: 16 kHz PCM16 preview, three 48 ms buffers, 15 FPS redraw; compare with 24/32 kHz and shorter buffers when stable. Provisional Enhanced profile: 32 kHz PCM16 preview, 30 FPS or higher and shorter buffers if measurements permit; use extra CPU capacity only after testing.
+- Keep sample rate, UI refresh rate, buffer latency, preview voice budget and optional DSP quality independently configurable. Add silent local-preview mode while retaining musical timing and MIDI processing. Local voice stealing or disabled audio effects must not delete sequence data or suppress external MIDI notes.
+- Favor rate-independent sequencer timing, bounded work, cached graphics and measured audio deadlines. Investigate prioritized audio processing with safe control/event handoff if buffer servicing still competes with the UI. Do not equate larger buffers or lower sample rate with a fix: latency, underruns, CPU spikes and musical correctness must be measured.
+- Benchmark on original 3DS XL at every major feature milestone, with dense chords, drum activity, many active parts and editing during playback. Add equivalent New 3DS XL tests. Log processing times, observed queue starvation, active voices, and input-to-audio latency; target clean sustained playback and responsive editing before adding more costly synthesis/effects.
+- Settings profiles are starting experiments, not guaranteed performance results. Keep exact hardware behavior and limits explicit; gracefully bypass optional unsupported sound processing instead of silently degrading sequence behavior.
+
 ## P1 — sequencer and layout
 - [X] Eight horizontal part selectors; native drum lane order BD SD LT MT HT RS CPS CB CY CH OH AC. Preserve abbreviations; AC is not a MIDI note.
 - [X] Native one-bar 12-pitch x 16-step note grid, XOX selected-step note toggles, separate drum triggers. Browser four-bar roll exists.
