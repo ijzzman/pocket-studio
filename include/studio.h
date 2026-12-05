@@ -16,13 +16,14 @@ typedef struct { PSNote notes[PS_MAX_NOTES]; PSStep steps[PS_STEPS]; uint16_t co
 typedef struct { PSTrack track[PS_TRACKS]; uint16_t bpm; } PSProject;
 typedef struct { int8_t head,last_voice; uint8_t running; uint32_t ordinal,wait; } PSClock;
 typedef struct { uint8_t active,track,pitch,drum; uint32_t phase,inc,target; int32_t remain,glide_delta; uint16_t glide,age; int32_t gain; } PSVoice;
-typedef struct { PSProject p; PSClock clock[PS_TRACKS]; PSVoice voice[PS_VOICES]; uint32_t inc[128],noise; int16_t wave[256]; bool playing; } PSStudio;
+typedef struct { PSProject p; PSClock clock[PS_TRACKS]; PSVoice voice[PS_VOICES]; uint32_t inc[128],noise,rate; int16_t wave[256]; bool playing; } PSStudio;
 extern const char *const ps_names[PS_TRACKS];
 extern const char *const ps_drum_names[PS_DRUMS];
 extern const int ps_drum_pitch[PS_DRUMS];
 extern const char *const ps_div_names[6];
 extern const char *const ps_dir_names[4];
 void ps_init(PSStudio *s);
+void ps_set_rate(PSStudio *s,unsigned rate);
 void ps_demo(PSStudio *s);
 void ps_soundcheck(PSStudio *s);
 void ps_start(PSStudio *s);
