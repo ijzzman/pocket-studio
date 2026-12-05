@@ -1,4 +1,4 @@
-# Pocket Studio UI rules — draft v0.7
+# Pocket Studio UI rules — draft v0.7.1
 
 Browser design workshop only. Native implementation and stylus usability still need testing. Theme switching is a presentation change: no effect on sequence data, timing, audio or control locations.
 
@@ -26,12 +26,14 @@ No third micro-font, fractional glyph scaling, or squeezing/stretching to fit. P
 - Avoid destructive or unrelated actions on unused space unless there is a musical reason. User testing determines whether reclaimed space should become larger pads or more controls.
 
 ## Themes
-All themes have identical geometry and semantics. No theme-specific navigation, shadows or expensive effects.
+Five themes share the same control geometry and musical semantics. No theme-specific navigation, extra screen areas or costly effects.
 - Lite: bright neutral background, high contrast, stronger chromatic part colors, dark accent text for daylight.
 - Dark: dark blue-gray surface, soft note colors, bright readable text; subdued inactive controls.
-- Minimal: near-white/gray surfaces, fewer hues, one teal functional accent with limited gold/red status colors.
-- Vintage: warm charcoal, beige/amber, olive and muted rust; flat hardware-inspired palette, no simulated texture.
-Use contrasting text on filled buttons (choose light/dark ink based on actual fill). Keep active and inactive controls distinct in brightness/shape as well as color. Green/teal is transport/active; red recording; gold accent, root or selected edit bar; blue slide; part colors indicate note ownership. Minimal intentionally limits part colors. Recheck contrast on small text in each palette. Test daylight and low light on hardware.
+- Minimal: strictly neutral grayscale. Every element (notes, parts, recording, accent, slide, playheads, controls, shell and workshop chrome) uses equal R, G and B channels. Distinguish state by brightness, outlines, position and symbols rather than hue. No colored highlights or exceptions.
+- VintageWIN: Windows 95/98-inspired silver-gray control surfaces, navy title/selection areas, teal accents and simple one-pixel raised/inset button edges. The bevel stays inside existing button bounds; no additional control space.
+- Vintage909: original Roland TR-909-inspired cream/off-white faceplate, charcoal sequencer lanes, pale ivory keys, orange/amber active accents and red LED-style tempo display. This is a palette interpretation, not a reproduction of Roland's physical panel.
+Use contrasting text on filled buttons (choose light/dark ink based on actual fill). Keep active and inactive controls distinct in brightness/shape as well as color. Semantic roles retain their meaning, but hue varies across themes; grayscale uses no hue. Recheck contrast on small text in each palette. Test daylight and low light on hardware.
+Browser v0.7.1 tests confirmed both Minimal canvas buffers contain only grayscale pixels across all main pages, XOX, LAST and CFG, including playback and recording states. The surrounding workshop view is also grayscale. The five themes can switch during playback without changing the saved-in-session project or transport state. Physical hardware and native port remain untested.
 
 ## Naming
 Persistent controls: play/stop, record, undo/redo as symbols; CLR; R1/R2; CP/PS; ellipsis for tools.
@@ -47,4 +49,4 @@ Short forms and color choices are provisional. Prefer readable and predictable o
 4. Test original 3DS XL and New 3DS XL before porting as defaults. Never trade audio stability for graphical complexity.
 5. Native code uses the same fixed font metrics, semantic palette roles and control geometry. Avoid redraw work simply because a theme changed; invalidate caches only as needed.
 
-v0.7 is the first visual candidate. Do not mark the UI rules as hardware-validated yet.
+v0.7.1 is the current visual candidate. Do not mark the UI rules as hardware-validated yet.
