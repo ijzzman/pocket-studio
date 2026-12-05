@@ -1,0 +1,18 @@
+#include "studio.h"
+#include "ui.h"
+#include <assert.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+static PSStudio s;
+static PSUI u;
+static int16_t out[1024*2];
+static void run(size_t n){while(n){size_t k=n>1024?1024:n;ps_render(&s,out,k);n-=k;}}
+static int active_voices(int track){int n=0;for(int i=0;i<PS_VOICES;i++)n+=s.voice[i].active&&s.voice[i].track==track&&s.voice[i].remain>0;return n;}
+static int peak(void){int p=0;for(int i=0;i<2048;i++)if(abs(out[i])>p)p=abs(out[i]);return p;}
+static void ppm(const char *path,const unsigned char *src,int w){FILE*f=fopen(path,"wb");assert(f);fprintf(f,"P6\n%d 240\n255\n",w);for(int y=0;y<240;y++)for(int x=0;x<w;x++){const unsigned char*p=src+(x*240+239-y)*3;fputc(p[2],f);fputc(p[1],f);fputc(p[0],f);}fclose(f);}
+int main(void){ps_init(&s);ui_init(&u);assert(s.p.track[0].count==56);assert(s.p.track[2].count==24);assert(!ps_has_events(&s.p.track[7]));ps_start(&s);run(1);assert(ps_head(&s,0)==0&&ps_head(&s,4)==-1);s.p.track[0].last=8;s.p.track[1].last=12;ps_reset_part(&s,0);ps_reset_part(&s,1);run(4000*8+1);assert(ps_head(&s,0)==0&&ps_head(&s,1)==8);assert(s.p.track[0].count==56);ps_add(&s.p.track[4],0,60,1);run(1);assert(ps_head(&s,4)==0);ps_clear(&s.p.track[4],0,64,-1);run(1);assert(ps_head(&s,4)==-1);puts("PASS: independent loops, retained notes, empty part activation");
+ ps_soundcheck(&s);ps_start(&s);ps_render(&s,out,1024);int p1=peak();run(8000-1024);ps_render(&s,out,1024);int p2=peak();assert(p1>0&&p2>p1*12/10);run(16000-9024);run(1);int v=s.clock[1].last_voice;assert(v>=0);uint32_t prev=s.voice[v].inc;run(24000-16001);run(1);assert(s.clock[1].last_voice==v&&s.voice[v].glide>0&&s.voice[v].inc>prev);run(2720);assert(s.voice[v].inc==s.inc[55]);run(32000-24001-2720);run(100);assert(active_voices(1)==3);run(52000-32100);run(1);assert(active_voices(1)==2);puts("PASS: accent amplitude, continuous glide, three-note chord, two-note overlap");
+ ps_stop(&s);run(1024);assert(peak()==0);assert(ps_step_samples(&s,1,0)==4000);s.p.track[1].div=1;assert(ps_step_samples(&s,1,0)==8000);s.p.track[1].div=3;s.p.track[1].swing=60;assert(ps_step_samples(&s,1,0)==4800&&ps_step_samples(&s,1,1)==3200);s.p.track[1].swing=50;s.p.track[1].direction=1;ps_start(&s);run(1);assert(ps_head(&s,1)==15);s.p.track[1].direction=2;ps_reset_part(&s,1);run(4000*16+1);assert(ps_head(&s,1)==14);puts("PASS: division, swing, reverse, ping-pong and silence");
+ ps_demo(&s);ui_init(&u);ui_tap(&u,&s,60,35);assert(u.part==1);ui_tap(&u,&s,280,58);assert(u.overlay);ui_tap(&u,&s,175,119);assert(s.p.track[1].last==8);ui_tap(&u,&s,254,199);assert(!u.overlay);ui_tap(&u,&s,200,224);assert(u.page==1);ui_tap(&u,&s,68,94);assert(u.step==2);ui_tap(&u,&s,68,133);assert(s.p.track[1].steps[2].accent);ui_tap(&u,&s,68,155);assert(s.p.track[1].steps[2].slide);ui_tap(&u,&s,10,198);assert(ps_find(&s.p.track[1],2,48)>=0);ui_tap(&u,&s,157,12);assert(ps_find(&s.p.track[1],2,48)<0);ui_tap(&u,&s,10,224);assert(u.page==0);ui_draw(&u,&s,true,true);ppm("top.ppm",ps_top,400);ppm("bottom.ppm",ps_bottom,320);ui_tap(&u,&s,280,224);ui_draw(&u,&s,true,true);ppm("timing.ppm",ps_bottom,320);ui_tap(&u,&s,12,35);ui_tap(&u,&s,12,224);ui_draw(&u,&s,true,true);ppm("drums.ppm",ps_bottom,320);puts("PASS: touch hit regions, LAST popup, XOX, accent, slide, note edit, undo and native framebuffer rendering");
+ return 0;}
