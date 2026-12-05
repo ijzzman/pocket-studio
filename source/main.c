@@ -92,18 +92,19 @@ int main(void){
             restart_audio();
         }else ndspExit();
     }
-    unsigned tick=0;
+    unsigned tick=0;int touch_x=0,touch_y=0;
     while(aptMainLoop()){
         service_audio();
-        hidScanInput();u32 down=hidKeysDown();
+        hidScanInput();u32 down=hidKeysDown(),held=hidKeysHeld(),up=hidKeysUp();bool gesture_dirty=false;
         if(down&KEY_START)break;
         bool was=studio.playing;
         unsigned old_rate=studio.rate, old_buffer=ui.buffer_mode;
         if(down&KEY_A){if(was)ps_stop(&studio);else ps_start(&studio);}
         if(down&KEY_L)ui_part(&ui,(ui.part+7)%8);
         if(down&KEY_R)ui_part(&ui,(ui.part+1)%8);
-        if(down&KEY_SELECT){ui.page=3;ui.overlay=0;}
-        if(down&KEY_TOUCH){touchPosition p;hidTouchRead(&p);ui_tap(&ui,&studio,p.px,p.py);}
+        if(down&KEY_SELECT){ui.page=3;ui.overlay=0;ui_touch_cancel(&ui);}
+        if(held&KEY_TOUCH){touchPosition p;hidTouchRead(&p);if(down&KEY_TOUCH){touch_x=p.px;touch_y=p.py;ui_touch_begin(&ui,&studio,touch_x,touch_y);}else if(ui.dragging&&(p.px!=touch_x||p.py!=touch_y)){touch_x=p.px;touch_y=p.py;ui_touch_move(&ui,touch_x,touch_y);gesture_dirty=true;}}
+        if(up&KEY_TOUCH){gesture_dirty=ui.dragging;ui_touch_end(&ui,&studio,touch_x,touch_y);}
         if(old_rate!=studio.rate||old_buffer!=ui.buffer_mode||ui.reset_stats)reset_stats();
         if(was!=studio.playing||old_rate!=studio.rate||old_buffer!=ui.buffer_mode)restart_audio();
         service_audio();
@@ -114,7 +115,7 @@ int main(void){
         /* Input remains at VBlank cadence; limit expensive redraws, especially
            while playing. Stopped screens redraw only for edits or diagnostics. */
         unsigned interval=(unsigned[]){4,2,1}[ui.fps_mode];
-        bool draw=tick==0||down||(studio.playing&&tick%interval==0)||(ui.page==3&&tick%15==0);
+        bool draw=tick==0||down||gesture_dirty||(studio.playing&&tick%interval==0)||(ui.page==3&&tick%15==0);
         if(draw){
             u64 start=osGetTime();
             ui_draw(&ui,&studio,sound,newer);

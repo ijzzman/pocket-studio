@@ -93,3 +93,7 @@ Bottom display 320 x 240, top 400 x 240. A practical starting partition: x=4..31
 6. Wired MIDI feasibility in parallel; actual hardware integration only once validated.
 
 Acceptance: test original 3DS XL and New 3DS XL; several minutes of uninterrupted demo and a dense stress pattern, no audible drops, usable input, correct musical timing, zero observed empty-buffer events under normal load, and ability to recover/reinstall a previous release. Results are hardware-dependent; do not mark features complete merely because UI is visible.
+
+## Test 05 restoration checkpoint
+- Native candidate restores ROLL 1/2/4 bars, continuous note spans, draw/move/resize gestures, rectangle selection, selected/bar clipboard, lane-specific drum/AC copy-paste, repeated paste, duplicate, shift/transpose, and bounded undo/redo. Verify by stylus and by ear; all feature claims remain subject to actual build and hardware tests. Integer step snap, per-step modifiers, no group drag yet. Next restore live audition/recording, XY repeat, per-hit drum metadata, project saving, MIDI FX and MIDI export. Do not equate older HTML controls with working native implementations.
+- Test 04 hardware photo confirmed useful native button readability and physical appearance differences. New reference workflow uses the exact native renderer compiled to WASM, with optional photo-derived Dark appearance and raw pixel checks. Preserve native audio performance baseline.

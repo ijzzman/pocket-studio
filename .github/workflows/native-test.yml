@@ -34,9 +34,9 @@ jobs:
       - name: Upload compiled files
         uses: actions/upload-artifact@v4
         with:
-          name: Pocket-Studio-Native-Test04
+          name: Pocket-Studio-Native-Test05
           path: |
-            dist/pocket-studio-test04.cia
+            dist/pocket-studio-test05.cia
             dist/SHA256SUMS.txt
           if-no-files-found: error
   release:
@@ -48,7 +48,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Pocket-Studio-Native-Test04
+          name: Pocket-Studio-Native-Test05
           path: dist
       - name: Verify and publish experimental CIA
         env:
@@ -57,5 +57,5 @@ jobs:
         run: |
           cd dist
           sha256sum -c SHA256SUMS.txt
-          TAG="native-test04-${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" pocket-studio-test04.cia SHA256SUMS.txt --repo "$GH_REPO" --target "$GITHUB_SHA" --title "Pocket Studio Spacing Test 04 (build ${GITHUB_RUN_NUMBER})" --notes "Native v0.7.2 spacing test: 16 px part strip, separate step-number header, full 12-row grid, taller drum selectors and XOX triggers. Five themes and performance controls retained. Audio engine unchanged. Native feature subset, not a complete browser port. Hardware retest required. No project saving, live keyboard audition/recording or external MIDI." --prerelease
+          TAG="native-test05-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" pocket-studio-test05.cia SHA256SUMS.txt --repo "$GH_REPO" --target "$GITHUB_SHA" --title "Pocket Studio Editing Test 05 (build ${GITHUB_RUN_NUMBER})" --notes "Native editing restoration: 1/2/4-bar ROLL, touch draw/move/resize, rectangle selection, CP/PS, 8-edit undo/redo, tools menu with CHECK/DEMO, duplicate, repeat paste and shift/transpose. Same audio engine and all five themes. Experimental, hardware retest required. No persistent projects, live keyboard audition/recording or external MIDI." --prerelease

@@ -61,3 +61,9 @@ Short forms and color choices are provisional. Prefer readable and predictable o
 5. Native code uses the same fixed font metrics, semantic palette roles and control geometry. Avoid redraw work simply because a theme changed; invalidate caches only as needed.
 
 v0.7.2 is the current visual candidate. Do not mark the UI rules as hardware-validated yet.
+
+## Native-renderer reference and restoration (v0.8 / Test 05)
+- Native C is the visual source of truth. Compile identical renderer, font, editor and sequencer to WebAssembly for an offline preview; compare raw BGR rotated buffers against host C framebuffers byte for byte. Never infer physical colors from raw pixels alone. The Dark photo-look LUT approximates the owner's original 3DS XL photograph separately for the two screens; it is not display calibration, does not alter native assets and must not tint Minimal. Keep photo private; share only numeric derived palette if needed.
+- Use integer 1x/2x preview sizing; clearly label experimental workshop vs exact native build. Preserve original v0.8 as reference for Test 04; new native releases should have a matching preview. Browser cannot measure real 3DS CPU, DSP deadlines, LCD response or touch precision.
+- Test 05 reclaims the toolbar for CP/PS and bounded 8-edit undo/redo; CHECK/DEMO move into tools. ROLL shares the 126-pixel grid, 11-pixel header and LAST coordinates; 1/2/4-bar zoom changes only the visible range. Gesture changes commit on release. 4-bar zoom is for overview; zoom in for fine stylus editing. No pretend REC/FX buttons before working functionality.
+- Same data model, bounded memory, no extra DSP. Hardware test original first; compare CFG counters. Keep earlier working CIA releases.
