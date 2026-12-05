@@ -24,4 +24,33 @@ int main(void){ps_init(&s);ui_init(&u);assert(s.p.track[0].count==56);assert(s.p
  u.page=0;u.overlay=1;ui_draw(&u,&s,true,false);if(theme==2)for(size_t j=0;j<sizeof ps_bottom;j+=3)assert(ps_bottom[j]==ps_bottom[j+1]&&ps_bottom[j]==ps_bottom[j+2]);u.overlay=0;}
  puts("PASS: all five native themes, strict monochrome framebuffers, playback and project preservation");
  ps_stop(&s);ui_init(&u);ui_part(&u,4);ui_tap(&u,&s,150,224);assert(u.page==4);ui_tap(&u,&s,30,100);assert(ps_find(&s.p.track[4],0,48)>=0);ui_tap(&u,&s,30,100);assert(ps_find(&s.p.track[4],0,48)<0);ui_tap(&u,&s,180,61);ui_tap(&u,&s,180,61);assert(u.chord==2);ui_tap(&u,&s,30,100);assert(ps_find(&s.p.track[4],0,48)>=0&&ps_find(&s.p.track[4],0,51)>=0&&ps_find(&s.p.track[4],0,55)>=0);ui_tap(&u,&s,305,61);assert(u.step==1);puts("PASS: native large keyboard pads, scale/chord step entry and navigation");
+ /* Exact native pixel spacing: context [47,61), header [64,75),
+    grid [76,202), modifiers [204,216). */
+ ps_demo(&s);ui_init(&u);ui_part(&u,4);u.page=0;
+ static PSProject spacing_saved;spacing_saved=s.p;
+ for(unsigned theme=0;theme<5;theme++){
+   u.theme=theme;ui_draw(&u,&s,true,false);
+   for(int y=61;y<64;y++)for(int x=0;x<320;x++){
+     const unsigned char *p=ps_bottom+(x*240+239-y)*3;
+     const unsigned char *bg=ps_bottom+(0*240+239-y)*3;
+     assert(!memcmp(p,bg,3));
+   }
+   for(int y=75;y<76;y++)for(int x=0;x<320;x++){
+     const unsigned char *p=ps_bottom+(x*240+239-y)*3;
+     assert(!memcmp(p,ps_bottom+(239-y)*3,3));
+   }
+   for(int y=202;y<204;y++)for(int x=0;x<320;x++){
+     assert(!memcmp(ps_bottom+(x*240+239-y)*3,ps_bottom+(239-y)*3,3));
+   }
+ }
+ ui_tap(&u,&s,20,45);assert(u.part==4);
+ ui_tap(&u,&s,285,62);assert(!u.overlay);
+ ui_tap(&u,&s,285,67);assert(u.step==14);assert(!memcmp(&spacing_saved,&s.p,sizeof spacing_saved));
+ ui_tap(&u,&s,280,54);assert(u.overlay);ui_tap(&u,&s,254,199);assert(!u.overlay);
+ for(int r=0;r<12;r++){int y=76+r*126/12;ui_tap(&u,&s,35,y);assert(u.pitch==59-r&&ps_find(&s.p.track[4],0,59-r)>=0);}
+ assert(s.p.track[4].count==12);ui_tap(&u,&s,35,201);assert(ps_find(&s.p.track[4],0,48)<0);
+ ui_tap(&u,&s,35,203);assert(s.p.track[4].count==11);ui_tap(&u,&s,180,210);assert(s.p.track[4].steps[0].accent);
+ ui_tap(&u,&s,80,224);ui_tap(&u,&s,71,77);assert(u.step==2&&u.page==1);ui_tap(&u,&s,71,102);assert(u.step==2);
+ ui_tap(&u,&s,10,35);assert(u.part==0);ui_tap(&u,&s,45,65);assert(u.lane==1);ui_tap(&u,&s,35,94);assert(u.step==0&&u.lane==1);int was=ps_find(&s.p.track[0],0,38);ui_tap(&u,&s,35,110);assert((ps_find(&s.p.track[0],0,38)>=0)==(was<0));
+ puts("PASS: nonoverlapping header and control bands in five themes, all 12 pitch rows, drum/XOX touch alignment");
  return 0;}

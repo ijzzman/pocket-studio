@@ -21,7 +21,7 @@ Shared physical touchscreen rows, in half-open pixel coordinates:
 - Note grid: approximately y=76–202 (126 px); retain the twelve rows. Note modifiers below it, navigation at y=216–236.
 - XOX reuses recovered space for taller numbered triggers; drum editor reuses it for taller sound selectors. No control removals.
 - Keep a minimum 2 px clearance between text and adjacent unrelated rows. Measure actual rendered pixel bounds, not pre-transform coordinates.
-- Browser checks passed on all five themes for part/context/header geometry, step selection, LAST, XOX, ROLL zooms and drum trigger interaction. This is a browser layout candidate, not yet ported to CIA or tested with a stylus.
+- Browser checks passed on all five themes for part/context/header geometry, step selection, LAST, XOX, ROLL zooms and drum trigger interaction. Native Test 04 adapts the same part/context/header/grid bands to its currently implemented native editor subset, with drum instrument strip y=64–87, drum step header y=90–101 and note modifiers y=204–216. Physical stylus validation remains pending.
 
 ## Typography
 Pocket Pixel: original fixed 5 × 7 bitmap glyph design, 6 px advance (7 px visible height). Two sizes only:

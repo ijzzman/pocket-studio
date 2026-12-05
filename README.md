@@ -1,7 +1,10 @@
 # Pocket Studio
 Nintendo 3DS sequencer and groovebox
 
-## Native Test 03 (experimental UI test)
+## Native Test 04 (experimental spacing test)
+
+- Slimmer 16 px part selectors, 14 px sequencer context row and separate 11 px step header; 126 px twelve-row grid. Drum step digits now follow the taller instrument strip; XOX selectors are taller. Draw and touch bands share coordinates. Existing native controls are retained.
+- Browser v0.7.2 spacing is adapted to the native SEQ/XOX/KEYS/TIM/CFG subset; ROLL, SNAP, DRAW and other unported browser tools are not added by this release.
 
 - CFG (or SELECT): five themes, Lite/Dark/Minimal/VintageWIN/Vintage909. Native 5x7 and 10x14 Pocket Pixel font, identical touch geometry across themes. Theme selection is session-only. Minimal is strictly grayscale.
 - KEYS: scale/chord step entry using large pads; notes toggle at the displayed step. Live audition and recording are not yet implemented. SEQ/XOX/TIM retain the native editor; not all browser workshop screens are ported.
@@ -20,7 +23,7 @@ Native Test 01 successfully ran on the original 3DS XL with sound and touchscree
 Full backlog: [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Build and installation
-GitHub Actions runs portable C regression tests, devkitARM compilation, CIA packaging, structural checks and publishes experimental releases. The CIA shares the original homebrew title ID and increments its version. Keep Native Tests 01 and 02 for comparison; remove Test 03 before reinstalling an older version if necessary. No test stores projects.
+GitHub Actions runs portable C regression tests, devkitARM compilation, CIA packaging, structural checks and publishes experimental releases. The CIA shares the original homebrew title ID and increments its version. Keep Native Tests 01–03 for comparison; remove Test 04 before reinstalling an older version if necessary. No test stores projects.
 Hardware verification on both 3DS generations is required.
 
 Source license not yet selected. Rasterized UI glyph attribution: FONT-LICENSE.txt.
