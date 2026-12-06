@@ -1,0 +1,49 @@
+name: Development foundation archive
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/foundation-backup.yml'
+      - 'tools/foundation/**'
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Preserve version history and release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p backup/sources backup/releases
+          git bundle create backup/pocket-studio-history.bundle --all
+          git bundle verify backup/pocket-studio-history.bundle
+          git log --all --date=iso-strict --format='%H %ad %s' > backup/commit-history.txt
+          git show-ref > backup/refs.txt
+          git archive --format=zip --prefix=pocket-studio/ HEAD > backup/sources/current-source.zip
+          for tag in native-test01-2 native-test02-3 native-test03-4 native-test03-5 native-test04-6 native-test05-7 native-test05-8; do
+            git archive --format=zip --prefix=pocket-studio/ "$tag" > "backup/sources/$tag.zip"
+            mkdir -p "backup/releases/$tag"
+            gh release download "$tag" --repo "$GH_REPO" --dir "backup/releases/$tag" --pattern '*.cia' --pattern '*.html' --pattern SHA256SUMS.txt
+            (cd "backup/releases/$tag" && sha256sum -c SHA256SUMS.txt)
+          done
+      - name: Record reference toolchain
+        run: |
+          set -euo pipefail
+          bash tools/foundation/environment-report.sh > backup/runner-environment.txt
+          docker run --rm -v "$PWD:/work:ro" -w /work devkitpro/devkitarm@sha256:116afba8df8453961de2936ffab20dd441edf4d682856c1ec8b0e53d7ed0bbf5 bash tools/foundation/environment-report.sh > backup/reference-sdk-environment.txt
+          cat backup/reference-sdk-environment.txt
+          (cd backup && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Pocket-Studio-Foundation-Archive
+          path: backup/
+          if-no-files-found: error
+          retention-days: 90

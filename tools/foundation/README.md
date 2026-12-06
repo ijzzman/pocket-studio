@@ -1,0 +1,8 @@
+# Reusable handheld development foundation
+Use the original Pocket Studio repository as a reference, not as the only location for future apps. The source remains versioned and public as before; private user-provided materials and project knowledge must not be added here.
+
+- Proven 3DS compile/packaging: root Makefile, .github/workflows/native-test.yml, packaging/*.py, packaging/build-cia.sh and packaging/pocket-studio.rsf. For a different app use a distinct title ID, product code, names, version and minimum service permissions. Do not copy the existing application's identity.
+- Portable tests: tests/test_studio.c, tools/preview (host/WASM exact pixel comparison) and tools/midi-link-test (staged diagnostic; native build pending).
+- SDK identity: devkitpro/devkitarm:20260610, observed image digest sha256:116afba8df8453961de2936ffab20dd441edf4d682856c1ec8b0e53d7ed0bbf5 in run 47581159470. Use the same image/digest to reproduce the toolchain. Capture actual compiler/package versions via environment-report.sh; do not infer missing versions from the date tag.
+- .github/workflows/foundation-backup.yml creates a full Git bundle plus tagged source ZIPs and verified published release assets, including a toolchain inventory. It never publishes a new CIA. Use the resulting artifact for a private persistent backup; Actions artifacts expire.
+- Regression policy: baseline hardware before claiming results; original 3DS XL minimum; source-level changes and compile success are not proof of hardware reliability. DS/DS Lite require a separate validated devkitARM/libnds path and .nds packaging, not 3DS CIA.
