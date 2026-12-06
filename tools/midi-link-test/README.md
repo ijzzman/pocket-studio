@@ -1,6 +1,6 @@
 # Pocket Studio MIDI Link Probe — staged for next build
 
-**Status: source prepared; not a released CIA, not a proven MIDI encoder.**
+**Status: source prepared; host PCM regression checks passed at 32,000 / 32,728 / 47,605 Hz with GCC and UBSan. ARM compilation, packaging and physical measurements are pending. Not a released CIA or proven MIDI encoder.**
 This is an isolated diagnostic executable, separate from the groovebox. No project data, codec-register writes, Wi-Fi, or custom electronic hardware. The test only generates known PCM signals for an ordinary line-level capture input. It deliberately does not pretend to send valid USAMO/MIDI signals.
 
 ## Build and package gate
