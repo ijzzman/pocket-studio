@@ -1,132 +1,84 @@
+/* Native Test01 adapter: STAGED, must compile against pinned libctru and test on hardware. */
 #include <3ds.h>
+#include <malloc.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
-#include "studio.h"
-#include "ui.h"
-
-/* Audio is serviced first and after any UI work. No concurrent mutations of
-   the sequencer; the NDSP queue provides the decoupling in this test. */
+#include <sys/stat.h>
+#include <errno.h>
+#include <stdint.h>
+#include "sampler.h"
+#include "raster.h"
+#ifndef FOLDER
+#define FOLDER "sdmc:/3ds/pocket-sampler"
+#endif
+#define MIC_SIZE 0x30000u
 #define QUEUE 3
-#define MAX_FRAMES 1536
-static PSStudio studio;
-static PSUI ui;
-static ndspWaveBuf waves[QUEUE];
-static int16_t *audio;
-static bool sound;
-static unsigned frames, next_buffer;
-
-static void reset_stats(void) {
-    ui.mix_ms=ui.draw_ms=ui.queue_empty=0;
-    ui.queue_min=QUEUE;
-    ui.reset_stats=false;
-}
-
-static unsigned elapsed_ms(u64 start) {
-    u64 now=osGetTime();
-    return now>=start?(unsigned)(now-start):0;
-}
-
-static void submit(unsigned i) {
-    u64 start=osGetTime();
-    int16_t *dst=audio+i*MAX_FRAMES*2;
-    ps_render(&studio,dst,frames);
-    DSP_FlushDataCache(dst,frames*2*sizeof(*dst));
-    ndspChnWaveBufAdd(0,&waves[i]);
-    if(studio.playing) {
-        unsigned ms=elapsed_ms(start);
-        if(ms>ui.mix_ms)ui.mix_ms=ms;
-    }
-}
-
-static void restart_audio(void) {
-    if(!sound)return;
-    ndspChnWaveBufClear(0);
-    ndspChnSetRate(0,(float)studio.rate);
-    frames=studio.rate*(unsigned[]){16,32,48}[ui.buffer_mode]/1000;
-    next_buffer=0;
-    for(unsigned i=0;i<QUEUE;i++) {
-        memset(&waves[i],0,sizeof waves[i]);
-        waves[i].data_vaddr=audio+i*MAX_FRAMES*2;
-        waves[i].nsamples=frames;
-        submit(i);
-    }
-}
-
-static void service_audio(void) {
-    if(!sound)return;
-    unsigned queued=0;
-    for(unsigned i=0;i<QUEUE;i++) {
-        unsigned status=waves[i].status;
-        queued+=status==NDSP_WBUF_PLAYING||status==NDSP_WBUF_QUEUED;
-    }
-    if(studio.playing) {
-        if(queued<ui.queue_min)ui.queue_min=queued;
-        if(!queued)ui.queue_empty++;
-    }
-    /* Always refill in chronological ring order, even after two buffers finish. */
-    for(unsigned n=0;n<QUEUE;n++){
-        unsigned i=next_buffer;
-        if(waves[i].status!=NDSP_WBUF_DONE&&waves[i].status!=NDSP_WBUF_FREE)break;
-        submit(i);
-        next_buffer=(i+1)%QUEUE;
-    }
-}
-
-static void present(gfxScreen_t screen,const unsigned char*src,int w){
-    u16 a=0,b=0;u8*dst=gfxGetFramebuffer(screen,GFX_LEFT,&a,&b);
-    if(dst&&a==240&&b==w)memcpy(dst,src,w*240*3);
-}
-
-int main(void){
-    bool newer=false;
-    APT_CheckNew3DS(&newer);
-    gfxInitDefault();gfxSet3D(false);
-    ps_init(&studio);ui_init(&ui);
-    Result result=ndspInit();
-    if(R_SUCCEEDED(result)){
-        audio=linearAlloc(MAX_FRAMES*QUEUE*2*sizeof(*audio));
-        if(audio){
-            sound=true;ndspSetOutputMode(NDSP_OUTPUT_STEREO);
-            ndspChnReset(0);ndspChnSetInterp(0,NDSP_INTERP_LINEAR);
-            ndspChnSetFormat(0,NDSP_FORMAT_STEREO_PCM16);
-            float mix[12]={1.0f,1.0f};ndspChnSetMix(0,mix);
-            restart_audio();
-        }else ndspExit();
-    }
-    unsigned tick=0;int touch_x=0,touch_y=0;
-    while(aptMainLoop()){
-        service_audio();
-        hidScanInput();u32 down=hidKeysDown(),held=hidKeysHeld(),up=hidKeysUp();bool gesture_dirty=false;
-        if(down&KEY_START)break;
-        bool was=studio.playing;
-        unsigned old_rate=studio.rate, old_buffer=ui.buffer_mode;
-        if(down&KEY_A){if(was)ps_stop(&studio);else ps_start(&studio);}
-        if(down&KEY_L)ui_part(&ui,(ui.part+7)%8);
-        if(down&KEY_R)ui_part(&ui,(ui.part+1)%8);
-        if(down&KEY_SELECT){ui.page=3;ui.overlay=0;ui_touch_cancel(&ui);}
-        if(held&KEY_TOUCH){touchPosition p;hidTouchRead(&p);if(down&KEY_TOUCH){touch_x=p.px;touch_y=p.py;ui_touch_begin(&ui,&studio,touch_x,touch_y);}else if(ui.dragging&&(p.px!=touch_x||p.py!=touch_y)){touch_x=p.px;touch_y=p.py;ui_touch_move(&ui,touch_x,touch_y);gesture_dirty=true;}}
-        if(up&KEY_TOUCH){gesture_dirty=ui.dragging;ui_touch_end(&ui,&studio,touch_x,touch_y);}
-        if(old_rate!=studio.rate||old_buffer!=ui.buffer_mode||ui.reset_stats)reset_stats();
-        if(was!=studio.playing||old_rate!=studio.rate||old_buffer!=ui.buffer_mode)restart_audio();
-        service_audio();
-        if(!sound&&studio.playing){
-            static int16_t dummy[534*2];
-            ps_render(&studio,dummy,studio.rate/60);
-        }
-        /* Input remains at VBlank cadence; limit expensive redraws, especially
-           while playing. Stopped screens redraw only for edits or diagnostics. */
-        unsigned interval=(unsigned[]){4,2,1}[ui.fps_mode];
-        bool draw=tick==0||down||gesture_dirty||(studio.playing&&tick%interval==0)||(ui.page==3&&tick%15==0);
-        if(draw){
-            u64 start=osGetTime();
-            ui_draw(&ui,&studio,sound,newer);
-            present(GFX_TOP,ps_top,400);present(GFX_BOTTOM,ps_bottom,320);
-            gfxFlushBuffers();gfxSwapBuffers();
-            unsigned ms=elapsed_ms(start);
-            if(ms>ui.draw_ms)ui.draw_ms=ms;
-            service_audio();
-        }
-        gspWaitForVBlank();tick++;
-    }
-    if(sound){ndspChnWaveBufClear(0);ndspExit();linearFree(audio);}
-    gfxExit();return 0;
-}
+#define MAX_FRAMES 1600
+static Sampler s;
+static ndspWaveBuf waves[QUEUE];static int16_t *audio;static u8 *micbuf;
+static bool sound,mic_ready,mic_running,newer,armed,suspended,restart_after_resume,storage_ready;
+static u32 mic_size,mic_pos;static u64 last_poll;static Result mic_result,dsp_result;
+static unsigned frames,next_buffer,buffer_mode=1,fps_mode=0,queue_min=QUEUE,empty_episodes,render_max,draw_max,mic_max,deadline_misses,input_gap;static bool queue_was_empty;
+static unsigned page,return_page,bar,marker;static bool warp,dragging;static unsigned drag_marker;static uint32_t drag_a,drag_b;
+static char message[64]="PLUG IN HEADPHONES BEFORE MONITORING";static bool dirty=true;
+static const unsigned buf_ms[]={16,32,48},rates[]={10910,16360,32730},fps[]={15,30,60};
+static const char *const pages[]={"REC","LIB","EDIT","MAP","LOOP","PERF"};
+static void msg(const char *v){snprintf(message,sizeof message,"%s",v);dirty=true;}
+static unsigned elapsed(u64 t){u64 n=osGetTime();return n>=t?(unsigned)(n-t):0;}
+static Sample *sample(void){return s.selected>=0&&(unsigned)s.selected<s.count?&s.pool[s.selected]:NULL;}
+static void reset_stats(void){queue_min=QUEUE;queue_was_empty=false;empty_episodes=render_max=draw_max=mic_max=deadline_misses=input_gap=0;s.fifo_overflow=s.fifo_missing=s.clipping=0;}
+static void submit(unsigned i){u64 now=osGetTime();int16_t *dst=audio+i*MAX_FRAMES*2;ps_render(&s,dst,frames);DSP_FlushDataCache(dst,frames*2*sizeof *dst);ndspChnWaveBufAdd(0,&waves[i]);unsigned ms=elapsed(now);if(ms>render_max)render_max=ms;if(ms>=buf_ms[buffer_mode])deadline_misses++;}
+static void restart_audio(void){if(!sound)return;ndspChnWaveBufClear(0);ndspChnSetRate(0,(float)s.rate);frames=s.rate*buf_ms[buffer_mode]/1000;next_buffer=0;queue_was_empty=false;Monitor m=s.monitor;s.monitor=MON_OFF;for(unsigned i=0;i<QUEUE;i++){memset(&waves[i],0,sizeof waves[i]);waves[i].data_vaddr=audio+i*MAX_FRAMES*2;waves[i].nsamples=frames;submit(i);}s.monitor=m;}
+static void service_audio(void){if(!sound||suspended)return;unsigned queued=0;for(unsigned i=0;i<QUEUE;i++)queued+=waves[i].status==NDSP_WBUF_PLAYING||waves[i].status==NDSP_WBUF_QUEUED;if(queued<queue_min)queue_min=queued;if(!queued&&!queue_was_empty)empty_episodes++;queue_was_empty=!queued;for(unsigned i=0;i<QUEUE;i++){unsigned j=next_buffer;if(waves[j].status!=NDSP_WBUF_DONE&&waves[j].status!=NDSP_WBUF_FREE)break;submit(j);next_buffer=(j+1)%QUEUE;}}
+static void stop_mic(void){if(mic_running){mic_result=MICU_StopSampling();mic_running=false;if(R_FAILED(mic_result)&&mic_ready){micExit();mic_ready=false;}}armed=false;ps_set_monitor(&s,MON_OFF);ps_clear_monitor(&s);s.input_peak=s.wet_peak=0;}
+static bool start_mic(void){if(mic_running)return true;if(!mic_ready){msg("MIC INIT FAILED / CHECK PERF");return false;}MICU_SampleRate rate=s.rate==32730?MICU_SAMPLE_RATE_32730:s.rate==10910?MICU_SAMPLE_RATE_10910:MICU_SAMPLE_RATE_16360;mic_pos=0;mic_result=MICU_StartSampling(MICU_ENCODING_PCM16_SIGNED,rate,0,mic_size,true);if(R_FAILED(mic_result)){msg("MIC START FAILED / CHECK PERF");return false;}mic_running=armed=true;last_poll=osGetTime();return true;}
+static void poll_mic(void){if(!mic_running||suspended)return;u64 t=osGetTime();unsigned dt=elapsed(last_poll);last_poll=t;if(dt>=(mic_size/2u)*1000u/s.rate){input_gap++;ps_end_take(&s);stop_mic();restart_audio();msg("MIC GAP / TAKE STOPPED");return;}u32 pos=micGetLastSampleOffset();if(pos>mic_size){input_gap++;ps_end_take(&s);stop_mic();restart_audio();msg("BAD MIC OFFSET / TAKE STOPPED");return;}pos=(pos%mic_size)&~1u;uint32_t left=(pos+mic_size-mic_pos)%mic_size;int16_t block[256];while(left){unsigned n=left/2;if(n>256)n=256;for(unsigned i=0;i<n;i++){unsigned a=mic_pos;block[i]=(int16_t)((unsigned)micbuf[a]|((unsigned)micbuf[a+1]<<8));mic_pos=(a+2)%mic_size;}ps_capture(&s,block,n);left-=n*2;}unsigned ms=elapsed(t);if(ms>mic_max)mic_max=ms;}
+static void silence(void){stop_mic();s.preview=false;s.playing=false;if(sound)ndspChnWaveBufClear(0);}
+static void on_apt(APT_HookType hook,void *arg){(void)arg;if(hook==APTHOOK_ONSUSPEND||hook==APTHOOK_ONSLEEP){suspended=true;ps_end_take(&s);silence();restart_after_resume=true;}else if(hook==APTHOOK_ONRESTORE||hook==APTHOOK_ONWAKEUP){suspended=false;restart_after_resume=true;}}
+static void save_take(void){ps_end_take(&s);if(!s.pending){msg("NO AUDIO CAPTURED");return;}stop_mic();s.preview=false;if(sound)ndspChnWaveBufClear(0);bool ok=storage_ready&&ps_save_take(&s,FOLDER);restart_audio();msg(ok?"SAVED TO SAMPLE POOL / MONITOR OFF":"SAVE FAILED / RETRY - TAKE IN RAM");}
+static void save_map(void){Sample *p=sample();if(!p){msg("NO SAMPLE");return;}stop_mic();if(sound)ndspChnWaveBufClear(0);bool ok=storage_ready&&ps_save_map(p,FOLDER);restart_audio();msg(ok?"MAP / TRIM SAVED - WAV UNCHANGED":"SAVE MAP FAILED");}
+static bool set_rate(unsigned rate){if(rate==s.rate)return true;if(s.recording||s.pending){msg("STOP AND SAVE TAKE BEFORE RATE CHANGE");return false;}stop_mic();if(!ps_rate(&s,rate))return false;reset_stats();restart_audio();msg("RATE CHANGED / MONITOR OFF");return true;}
+static void go(unsigned p){if(p>=6||p==page)return;if(s.recording&&p!=5&&p!=0){msg("STOP TAKE BEFORE LEAVING REC");return;}if(p==5){return_page=page;page=5;dragging=false;dirty=true;return;}if(page==5&&p==return_page){page=p;dragging=false;dirty=true;return;}if(page==0||page==5){if(p!=0){stop_mic();restart_audio();}}if(p==0){s.preview=false;s.playing=false;}else if(p==1||p==2||p==3){s.playing=false;if(sample()&&!s.preview)ps_select(&s,s.selected,true);}else if(p==4)s.preview=false;page=p;dragging=false;bar=0;marker=4;s.preview_mapped=p==3;s.preview_bar=0;s.preview_beat=0;s.last_click_beat=UINT64_MAX;s.click_left=0;dirty=true;}
+static void browse(int d){if(!s.count)return;int n=cl(s.selected+d,0,(int)s.count-1);if(n!=s.selected||!s.preview)ps_select(&s,n,true);dirty=true;}
+static void level(int x,int y,int w,int h,int peak){rect(x,y,w,h,GRID);rect(x,y,(int)((int64_t)w*cl(peak,0,32768)/32768),h,peak>=32000?RED:MINT);}
+static void waveform(const Sample *p,int x,int y,int w,int h,uint32_t a,uint32_t b,bool map){rect(x,y,w,h,PANEL);rect(x,y+h/2,w,1,ALT);if(!p||a>=b||b>p->frames)return;for(int k=0;k<w;k++){uint32_t lo=a+(uint32_t)(((uint64_t)(b-a)*k)/w),hi=a+(uint32_t)(((uint64_t)(b-a)*(k+1))/w);if(hi<=lo)hi=lo+1;if(hi>p->frames)hi=p->frames;int min=0,max=0;uint32_t stride=(hi-lo)/12+1;for(uint32_t q=lo;q<hi;q+=stride){int v=p->pcm[q];if(v<min)min=v;if(v>max)max=v;}int yy=y+h/2-max*(h/2-3)/32768,hh=(max-min)*(h/2-3)/32768+1;rect(x+k,yy,1,hh,TEXT);}
+    if(map&&p->bars){unsigned n=p->bars*4;for(unsigned i=0;i<=n;i++){uint32_t v=p->marks[i];if(v<a||v>b)continue;int xx=x+(int)((uint64_t)(v-a)*(w-1)/(b-a));rect(xx,y,1,h,i%4==0?GOLD:MINT);if(i>=bar*4&&i<=bar*4+4){char q[4];snprintf(q,sizeof q,"%u",i%4?i%4+1:i==bar*4?1:5);text(cl(xx-2,x,x+w-6),y+2,q,i==bar*4+marker?GOLD_INK:MINT_INK);}}}
+    else{uint32_t m[]={p->start,p->end};for(unsigned i=0;i<2;i++)if(m[i]>=a&&m[i]<=b)rect(x+(int)((uint64_t)(m[i]-a)*(w-1)/(b-a)),y,2,h,GOLD);}
+    if(s.preview&&p==sample()){uint32_t head=s.preview_pos>>16;if(head>=a&&head<b)rect(x+(int)((uint64_t)(head-a)*(w-1)/(b-a)),y,1,h,HEAD);}}
+static void map_view(Sample *p,uint32_t *a,uint32_t *b){if(!p||!p->bars){*a=0;*b=p?p->frames:1;return;}if(bar>=p->bars)bar=p->bars-1;uint32_t start=p->marks[bar*4],end=p->marks[bar*4+4],margin=(end-start)/6+1;*a=start>margin?start-margin:0;*b=end+margin>p->frames?p->frames:end+margin;if(*b<=*a)*b=*a+1;}
+static void btn(int x,int y,int w,int h,const char *t,bool on){button(x,y,w,h,t,on,MINT);}
+static void draw_top(void){fb=ps_top;width=400;rect(0,0,400,240,BG);char b[80];text(8,7,"POCKET SAMPLER / NATIVE TEST 01",MINT_INK);text(298,7,sound?"NDSP READY":"NO DSP",sound?MINT_INK:RED_INK);textsize(8,23,pages[page],TEXT,2);snprintf(b,sizeof b,"%u BPM",s.bpm);textsize(295,23,b,TEXT,2);
+    Sample *p=sample();if(page==0){text(8,47,armed?"BUILT-IN MIC ACTIVE":"MIC OFF",armed?MINT_INK:MUTED);snprintf(b,sizeof b,"%s / %s",s.recording?"RECORDING":s.pending?"TAKE PENDING":"IDLE",s.wet?"WET":"DRY");text(240,47,b,s.recording?RED_INK:TEXT);rect(8,62,384,100,PANEL);for(unsigned i=0;i<384;i++){unsigned j=(s.scope_write+i+512-384)%512;int v=s.scope[j]*47/32768;rect(8+i,112-(v>0?v:0),1,abs(v)+1,MINT);}text(8,172,"IN",MUTED);level(34,171,358,11,s.input_peak);text(8,191,"WET",MUTED);level(34,190,358,11,s.wet_peak);snprintf(b,sizeof b,"TAKE %lu.%lus / %u S MAX",(unsigned long)(s.take_len/(s.take_rate?s.take_rate:s.rate)),(unsigned long)((s.take_len*10u/(s.take_rate?s.take_rate:s.rate))%10),PS_MAX_SECONDS);text(8,208,b,TEXT);}
+    else if(page==4){for(unsigned i=0;i<4;i++){Track *t=&s.track[i];Sample *q=t->sample>=0?&s.pool[t->sample]:NULL;int y=50+39*i;snprintf(b,sizeof b,"%u %s",i+1,t->enabled?"ON":"OFF");text(8,y+5,b,t->enabled?MINT_INK:MUTED);if(q){waveform(q,64,y,328,33,q->start,q->end,true);unsigned n=q->bars*4;if(s.playing&&n){unsigned beat=(unsigned)(s.beat>>32)%n;uint64_t qpos=q->marks[beat]+(((uint64_t)(q->marks[beat+1]-q->marks[beat])*(uint32_t)s.beat)>>32);rect(64+(int)((qpos-q->start)*327/(q->end-q->start)),y,1,33,HEAD);}}else{rect(64,y,328,33,PANEL);text(72,y+12,"EMPTY - LOAD SAMPLE",MUTED);}}}
+    else if(page==5){snprintf(b,sizeof b,"%s / %s",newer?"ENHANCED":"BASE", "LEGACY CPU");text(8,50,b,TEXT);snprintf(b,sizeof b,"MIC 0x%08lX   NDSP 0x%08lX",(unsigned long)(uint32_t)mic_result,(unsigned long)(uint32_t)dsp_result);text(8,67,b,TEXT);snprintf(b,sizeof b,"RENDER MAX %u MS / %u MS BUFFER",render_max,buf_ms[buffer_mode]);text(8,84,b,TEXT);snprintf(b,sizeof b,"DRAW MAX %u MS  MIC MAX %u MS",draw_max,mic_max);text(8,101,b,TEXT);snprintf(b,sizeof b,"QUEUE MIN %u/%u  EMPTY EPISODES %u",queue_min,QUEUE,empty_episodes);text(8,118,b,empty_episodes?RED_INK:TEXT);snprintf(b,sizeof b,"FIFO MISSING %u  OVERFLOW %u",s.fifo_missing,s.fifo_overflow);text(8,135,b,TEXT);snprintf(b,sizeof b,"MIC GAPS %u / DEADLINE MISSES %u",input_gap,deadline_misses);text(8,152,b,TEXT);snprintf(b,sizeof b,"2 PERF FX + %u TEST FILTERS",s.rack);text(8,169,b,TEXT);text(8,186,"TIMING STATS NOT TOTAL CPU OR TRUE XRUNS",MUTED);text(8,203,"RATE / BUF REPRIME; FPS NO AUDIO RESET",MUTED);}
+    else if(p){snprintf(b,sizeof b,"TAKE%04u / %lu HZ / %lu.%lus",p->id,(unsigned long)p->rate,(unsigned long)(p->frames/p->rate),(unsigned long)(p->frames*10u/p->rate%10));text(8,48,b,TEXT);waveform(p,8,64,384,40,0,p->frames,page==3);uint32_t a=0,z=p->frames;if(page==3)map_view(p,&a,&z);waveform(p,8,111,384,90,a,z,page==3);snprintf(b,sizeof b,"%s  %u BAR%s  PREVIEW %u%%",s.preview?(page==3&&s.preview_mapped?"SYNC BAR":"LOOP AUDITION"):"PAUSED",p->bars,p->bars==1?"":"S",s.preview_volume);text(8,208,b,TEXT);}else{text(8,67,"NO TAKES YET - RECORD IN REC",MUTED);}
+    rect(0,223,400,17,PANEL);text(8,228,message, TEXT);}
+static void draw_bottom(void){fb=ps_bottom;width=320;rect(0,0,320,240,BG);char b[32];Sample *p=sample();if(page==0){btn(4,4,70,23,armed?"MIC ON":"MIC OFF",armed);for(unsigned i=0;i<3;i++)btn(77+i*80,4,77,23,(const char*[]){"OFF","DRY MON","WET MON"}[i],s.monitor==(Monitor)i);btn(4,32,98,25,s.recording?"STOP":s.pending?"RETRY SAVE":"REC",s.recording||s.pending);btn(106,32,100,25,s.wet?"WET TAKE":"DRY TAKE",s.wet);btn(210,32,106,25,"LIBRARY",false);
+    snprintf(b,sizeof b,"A %s",ps_fx_names[s.fx[0]]);btn(4,62,96,23,b,s.fx[0]!=FX_DRY);snprintf(b,sizeof b,"B %s",ps_fx_names[s.fx[1]]);btn(104,62,96,23,b,s.fx[1]!=FX_DRY);btn(204,62,54,23,s.xy?"XY":"XFADE",s.xy);btn(262,62,54,23,"HOLD",s.hold);
+    rect(4,90,116,118,PANEL);outline(4,90,116,118,ALT);rect(61,90,1,118,ALT);rect(4,148,116,1,ALT);int x=62+s.x*52/100,y=149-s.y*52/100;rect(x-3,y-3,7,7,GOLD);text(9,94,"CIRCLE PAD",MUTED);
+    snprintf(b,sizeof b,"GAIN %u%%",s.gain);text(132,94,b,TEXT);btn(132,107,88,22,"- GAIN",false);btn(224,107,92,22,"+ GAIN",false);snprintf(b,sizeof b,"MON VOL %u%%",s.monitor_volume);text(132,137,b,TEXT);btn(132,150,88,22,"- VOL",false);btn(224,150,92,22,"+ VOL",false);btn(132,182,88,24,"CENTER",false);btn(224,182,92,24,"PERF",false);}
+    else if(page==1){unsigned start=s.selected>=0?(unsigned)s.selected/6*6:0;for(unsigned i=0;i<6;i++){unsigned n=start+i;int y=4+i*23;if(n<s.count){Sample *q=&s.pool[n];snprintf(b,sizeof b,"TAKE%04u     %lu.%lus",q->id,(unsigned long)(q->frames/q->rate),(unsigned long)(q->frames*10u/q->rate%10));btn(4,y,312,21,b,(int)n==s.selected);}else rect(4,y,312,21,PANEL);}btn(4,146,62,24,"UP",false);btn(70,146,62,24,"DOWN",false);btn(136,146,82,24,"VOL -",false);btn(222,146,94,24,"VOL +",false);btn(4,178,100,29,s.preview?"PAUSE":"AUDITION",s.preview);btn(108,178,100,29,"LOAD EDIT",false);btn(212,178,104,29,"LOAD MAP",false);}
+    else if(page==2||page==3){if(page==2){text(4,7,"DRAG START / END - RESETS BEAT MAP",MUTED);waveform(p,4,25,312,111,0,p?p->frames:1,false);}else{btn(4,4,60,24,"< BAR",false);btn(68,4,60,24,"BAR >",false);btn(132,4,80,24,"GRID",!warp);btn(216,4,100,24,"WARP",warp);snprintf(b,sizeof b,"BAR %u/%u / 4 BEATS",bar+1,p?p->bars:0);text(4,35,b,TEXT);uint32_t a,z;map_view(p,&a,&z);waveform(p,4,47,312,89,a,z,true);}btn(4,142,100,24,"- 10 MS",false);btn(108,142,100,24,"+ 10 MS",false);btn(212,142,104,24,s.preview?"PAUSE":"PLAY",s.preview);if(page==3){btn(4,172,75,18,"BARS -",false);btn(82,172,75,18,"BARS +",false);btn(160,172,75,18,"RESET",false);btn(238,172,78,18,"SAVE MAP",false);}else{btn(4,172,101,24,"START",marker==0);btn(108,172,101,24,"END",marker!=0);btn(212,172,104,24,"SAVE EDIT",false);}if(page==3){btn(4,194,154,18,s.preview_mapped?"SYNC BAR":"RAW LOOP",s.preview_mapped);btn(162,194,154,18,"CLICK",s.metronome);}else text(4,201,"ORIGINAL WAV PRESERVED",MUTED);}
+    else if(page==4){btn(4,4,104,25,s.playing?"STOP ALL":"PLAY ALL",s.playing);btn(112,4,98,25,"BPM -",false);btn(214,4,102,25,"BPM +",false);for(unsigned i=0;i<4;i++){int y=35+37*i;Track *t=&s.track[i];snprintf(b,sizeof b,"%u %s",i+1,t->sample>=0?"LOADED":"EMPTY");btn(4,y,95,31,b,t->enabled);btn(103,y,101,31,"ASSIGN SEL",false);btn(208,y,52,31,"VOL-",false);btn(264,y,52,31,"VOL+",false);}btn(4,188,100,22,"CLICK",s.metronome);btn(108,188,101,22,"MASTER -",false);btn(212,188,104,22,"MASTER +",false);}
+    else{for(unsigned i=0;i<3;i++){btn(74+i*81,4,78,23,(const char*[]){"10.91K","16.36K","32.73K"}[i],s.rate==rates[i]);btn(74+i*81,32,78,23,(const char*[]){"16 MS","32 MS","48 MS"}[i],buffer_mode==i);btn(74+i*81,60,78,23,(const char*[]){"15 FPS","30 FPS","60 FPS"}[i],fps_mode==i);}text(4,12,"RATE",MUTED);text(4,40,"BUF",MUTED);text(4,68,"REDRAW",MUTED);snprintf(b,sizeof b,"TEST FILTERS %u/8",s.rack);text(4,90,b,TEXT);btn(4,103,101,24,"RACK -",false);btn(108,103,101,24,"RACK +",false);btn(212,103,104,24,"RESET STAT",false);for(unsigned i=0;i<5;i++)btn(4+i*63,138,60,24,(const char*[]){"LITE","DARK","MIN","V-WIN","V-909"}[i],theme_id==i);btn(4,171,100,31,"RETURN",false);btn(108,171,100,31,"MON OFF",false);btn(212,171,104,31,"SAVE LOG",false);}
+    for(unsigned i=0;i<6;i++)btn(4+i*52,216,50,21,pages[i],page==i);}
+static void present(gfxScreen_t screen,const unsigned char *src,int w){u16 a=0,b=0;u8 *dst=gfxGetFramebuffer(screen,GFX_LEFT,&a,&b);if(dst&&a==240&&b==w)memcpy(dst,src,w*240*3);}
+static void draw(void){u64 now=osGetTime();draw_top();draw_bottom();present(GFX_TOP,ps_top,400);present(GFX_BOTTOM,ps_bottom,320);gfxFlushBuffers();gfxSwapBuffers();unsigned ms=elapsed(now);if(ms>draw_max)draw_max=ms;dirty=false;}
+static void toggle_preview(void){if(sample()){if(s.preview)s.preview=false;else ps_select(&s,s.selected,true);}}
+static void set_monitor(Monitor m){if(m!=MON_OFF&&!sound){msg("NO NDSP - CANNOT MONITOR");return;}if(m!=MON_OFF&&!start_mic())return;ps_set_monitor(&s,m);restart_audio();msg(m==MON_OFF?"MONITOR OFF":"HEADPHONES ONLY / KEEP VOLUME LOW");}
+static void toggle_record(void){if(s.recording||s.pending){save_take();return;}if(!storage_ready){msg("SD POOL UNAVAILABLE");return;}if(start_mic()){if(ps_begin_take(&s))msg("RECORDING / STOP TO SAVE WAV");else msg("POOL FULL / MEMORY LIMIT");}}
+static void nudge(int d){Sample *p=sample();if(!p)return;unsigned i=page==3?bar*4+marker:marker==0?0:1;uint32_t f=page==3?p->marks[i]:i?p->end:p->start;int64_t v=(int64_t)f+d*(int64_t)p->rate/100;v=v<0?0:v>p->frames?p->frames:v;if(page==3){if(warp)ps_marker(p,i,(uint32_t)v);else ps_grid_marker(p,i,(uint32_t)v);}else ps_trim(p,i?p->start:(uint32_t)v,i?(uint32_t)v:p->end);}
+static void drag(int x,int y){Sample *p=sample();if(page==0){ps_circle(&s,(x-62)*100/52,(149-y)*100/52,true);return;}if(!p||!dragging)return;uint32_t v=drag_a+(uint32_t)((uint64_t)(drag_b-drag_a)*cl(x-4,0,311)/311);if(page==2)ps_trim(p,drag_marker?p->start:v,drag_marker?v:p->end);else if(page==3){if(warp)ps_marker(p,drag_marker,v);else ps_grid_marker(p,drag_marker,v);}}
+static void save_log(void){char path[100];snprintf(path,sizeof path,"%s/perf-%llu.txt",FOLDER,(unsigned long long)osGetTime());FILE *f=fopen(path,"wb");if(!f){msg("LOG SAVE FAILED");return;}fprintf(f,"Pocket Sampler Native Test01 STAGED\nmodel=%s rate=%u buffer_ms=%u redraw_fps=%u\nfx_a=%s fx_b=%s stress_filters=%u\nrender_max_ms=%u draw_max_ms=%u mic_max_ms=%u deadline_misses=%u queue_min=%u empty_episodes=%u\nfifo_missing_frames=%u fifo_overflow_frames=%u mic_gaps=%u input_clip_samples=%u\n",newer?"ENHANCED":"BASE",s.rate,buf_ms[buffer_mode],fps[fps_mode],ps_fx_names[s.fx[0]],ps_fx_names[s.fx[1]],s.rack,render_max,draw_max,mic_max,deadline_misses,queue_min,empty_episodes,s.fifo_missing,s.fifo_overflow,input_gap,s.clipping);msg(fclose(f)==0?"PERF LOG SAVED TO SD":"LOG CLOSE FAILED");}
+static void touch(int x,int y){dirty=true;Sample *p=sample();if(y>=216){go((unsigned)cl((x-4)/52,0,5));return;}if(page==0){if(y<28){if(x<75){if(armed){if(s.recording)save_take();else{stop_mic();restart_audio();}}else start_mic();}else set_monitor((Monitor)cl((x-77)/80,0,2));}else if(y>=32&&y<57){if(x<104)toggle_record();else if(x<210&&!s.recording&&!s.pending)s.wet=!s.wet;else if(x>=210)go(1);}else if(y>=62&&y<85){if(x<102)ps_set_fx(&s,0,(s.fx[0]+1)%FX_COUNT);else if(x<202)ps_set_fx(&s,1,(s.fx[1]+1)%FX_COUNT);else if(x<260)s.xy=!s.xy;else s.hold=!s.hold;}else if(y>=90&&x<120){dragging=true;drag(x,y);}else if(x>=132&&y>=107&&y<129)s.gain=cl((int)s.gain+(x<222?-10:10),0,200);else if(x>=132&&y>=150&&y<172)s.monitor_volume=cl((int)s.monitor_volume+(x<222?-5:5),0,100);else if(x>=132&&y>=182&&y<208){if(x<222)s.x=s.y=0;else go(5);}return;}
+    if(page==1){if(y<142){unsigned i=(s.selected>=0?(unsigned)s.selected/6*6:0)+(unsigned)cl((y-4)/23,0,5);if(i<s.count)ps_select(&s,(int)i,true);}else if(y>=146&&y<170){if(x<68)browse(-1);else if(x<134)browse(1);else s.preview_volume=cl((int)s.preview_volume+(x<220?-5:5),0,100);}else if(y>=178&&y<207){if(x<106)toggle_preview();else go(x<210?2:3);}return;}
+    if(page==2||page==3){if(!p)return;if(page==3&&y<28){if(x<66)bar=bar?bar-1:0;else if(x<130){if(bar+1<p->bars)bar++;}else warp=x>=214;s.preview_bar=bar;return;}if((page==2&&y>=25&&y<136)||(page==3&&y>=47&&y<136)){if(page==3){if(!p->bars)return;map_view(p,&drag_a,&drag_b);uint32_t v=drag_a+(uint32_t)((uint64_t)(drag_b-drag_a)*cl(x-4,0,311)/311);unsigned base=bar*4;marker=0;uint32_t best=UINT32_MAX;for(unsigned i=0;i<5;i++){uint32_t m=p->marks[base+i],d=m>v?m-v:v-m;if(d<best){best=d;marker=i;}}drag_marker=base+marker;}else{drag_a=0;drag_b=p->frames;uint32_t v=(uint32_t)((uint64_t)p->frames*cl(x-4,0,311)/311);uint32_t a=v>p->start?v-p->start:p->start-v,b=v>p->end?v-p->end:p->end-v;marker=drag_marker=a<=b?0:1;}dragging=true;drag(x,y);return;}if(page==3&&y>=194&&y<212){if(x<160)s.preview_mapped=!s.preview_mapped;else s.metronome=!s.metronome;return;}if(y>=142&&y<166){if(x<106)nudge(-1);else if(x<210)nudge(1);else toggle_preview();}else if(y>=172&&y<196){if(page==2){if(x<106)marker=0;else if(x<210)marker=1;else save_map();}else{if(x<79){if(p->bars>1)ps_grid(p,p->bars-1);bar=s.preview_bar=0;}else if(x<158){ps_grid(p,p->bars+1);bar=s.preview_bar=0;}else if(x<237)ps_grid(p,p->bars);else save_map();}}return;}
+    if(page==4){if(y<29){if(x<110){if(s.playing)s.playing=false;else ps_start(&s);restart_audio();}else ps_tempo(&s,cl((int)s.bpm+(x<212?-1:1),40,240));}else if(y>=35&&y<183){unsigned i=(unsigned)(y-35)/37;if(i<4){if(x<100)s.track[i].enabled=!s.track[i].enabled;else if(x<206){if(!ps_assign(&s,i))msg("SELECT A SAMPLE IN LIB FIRST");}else s.track[i].volume=cl((int)s.track[i].volume+(x<262?-5:5),0,100);}}else if(y>=188&&y<210){if(x<106)s.metronome=!s.metronome;else s.master_volume=cl((int)s.master_volume+(x<210?-5:5),0,100);}return;}
+    if(page==5){if(x>=74&&y<83){unsigned i=(unsigned)cl((x-74)/81,0,2);if(y<27)set_rate(rates[i]);else if(y>=32&&y<55){if(s.recording||s.pending)msg("STOP AND SAVE TAKE FIRST");else{buffer_mode=i;reset_stats();restart_audio();msg("BUFFER CHANGED / REPRIMED");}}else if(y>=60)fps_mode=i;}else if(y>=103&&y<127){if(x<106){if(s.rack)s.rack--;}else if(x<210){if(s.rack<PS_RACK_MAX)s.rack++;}else reset_stats();}else if(y>=138&&y<162){theme_id=cl((x-4)/63,0,4);pal=&themes[theme_id];}else if(y>=171&&y<202){if(x<106)go(return_page);else if(x<210)set_monitor(MON_OFF);else if(!s.recording){stop_mic();if(sound)ndspChnWaveBufClear(0);save_log();restart_audio();}else msg("STOP TAKE BEFORE SAVING LOG");}}}
+int main(void){APT_CheckNew3DS(&newer);gfxInitDefault();gfxSet3D(false);ps_init(&s,16360);if(mkdir("sdmc:/3ds",0777)==0||errno==EEXIST){if(mkdir(FOLDER,0777)==0||errno==EEXIST){storage_ready=true;if(!ps_load_pool(&s,FOLDER))msg("SOME POOL FILES COULD NOT LOAD");}}if(!storage_ready)msg("SD POOL UNAVAILABLE");
+    dsp_result=ndspInit();if(R_SUCCEEDED(dsp_result)){audio=linearAlloc(MAX_FRAMES*QUEUE*2*sizeof *audio);if(audio){sound=true;ndspSetOutputMode(NDSP_OUTPUT_STEREO);ndspChnReset(0);ndspChnSetInterp(0,NDSP_INTERP_LINEAR);ndspChnSetFormat(0,NDSP_FORMAT_STEREO_PCM16);float mix[12]={1.0f,1.0f};ndspChnSetMix(0,mix);restart_audio();}else ndspExit();}
+    micbuf=memalign(0x1000,MIC_SIZE);if(micbuf){memset(micbuf,0,MIC_SIZE);mic_result=micInit(micbuf,MIC_SIZE);if(R_SUCCEEDED(mic_result)){mic_size=micGetSampleDataSize()&~1u;mic_ready=mic_size>=2&&mic_size<=MIC_SIZE-4;if(!mic_ready)micExit();}}else mic_result=-1;
+    aptHookCookie hook;aptHook(&hook,on_apt,NULL);unsigned tick=0;while(aptMainLoop()){if(restart_after_resume&&!suspended){restart_after_resume=false;restart_audio();msg(s.pending?"SUSPENDED TAKE IN RAM / REC RETRY SAVE":"RESUMED / MONITOR OFF");}poll_mic();if(s.pending&&!s.recording&&armed){save_take();}service_audio();hidScanInput();u32 down=hidKeysDown(),held=hidKeysHeld(),up=hidKeysUp();if(down&KEY_START){if(s.recording||s.pending){msg("STOP / SAVE TAKE BEFORE EXIT");go(0);}else break;}if(down&KEY_SELECT)go(page==5?return_page:5);if(down&KEY_L){s.hold=!s.hold;dirty=true;}if(page==0||page==5){circlePosition c;hidCircleRead(&c);if(!dragging)ps_circle(&s,c.dx*100/150,c.dy*100/150,abs(c.dx)>12||abs(c.dy)>12);if(page==0&&(down&KEY_A))toggle_record();if(page==0&&(down&KEY_B))set_monitor(MON_OFF);}else if(page==1){if(down&KEY_UP)browse(-1);if(down&KEY_DOWN)browse(1);if(down&KEY_A)go(2);if(down&KEY_B)toggle_preview();}else if(page==2||page==3){if(down&KEY_LEFT)nudge(-1);if(down&KEY_RIGHT)nudge(1);if(down&KEY_A)toggle_preview();if(down&KEY_B)go(1);if(page==3&&sample()){if((down&KEY_UP)&&bar)bar--;if((down&KEY_DOWN)&&bar+1<sample()->bars)bar++;s.preview_bar=bar;}}else if(page==4){const u32 keys[]={KEY_A,KEY_B,KEY_X,KEY_Y};for(unsigned i=0;i<4;i++)if(down&keys[i])s.track[i].enabled=!s.track[i].enabled;}
+        if(held&KEY_TOUCH){touchPosition p;hidTouchRead(&p);if(down&KEY_TOUCH)touch(p.px,p.py);else if(dragging){drag(p.px,p.py);dirty=true;}}if(up&KEY_TOUCH){if(page==0&&dragging&&!s.hold)s.x=s.y=0;dragging=false;dirty=true;}if(down)dirty=true;poll_mic();service_audio();unsigned interval=(unsigned[]){4,2,1}[fps_mode];if(dirty||tick%interval==0){draw();poll_mic();service_audio();}gspWaitForVBlank();tick++;}
+    aptUnhook(&hook);if(s.recording||s.pending){ps_end_take(&s);if(s.pending&&storage_ready)ps_save_take(&s,FOLDER);}silence();if(mic_ready)micExit();free(micbuf);if(sound){ndspExit();linearFree(audio);}ps_dispose(&s);gfxExit();return 0;}

@@ -1,11 +1,11 @@
 # Standalone ARM11 user application; no ROM assets, networking, or NAND write access.
 BasicInfo:
-  Title: "PKTSTDO"
-  ProductCode: "CTR-H-PKST"
+  Title: "PKTSAMP"
+  ProductCode: "CTR-H-PSMP"
   Logo: Homebrew
 TitleInfo:
   Category: Application
-  UniqueId: 0xF8D23
+  UniqueId: @UNIQUE_ID@
 Option:
   UseOnSD: true
   FreeProductCode: true
@@ -111,6 +111,7 @@ AccessControlInfo:
     - gsp::Lcd
     - hid:USER
     - dsp::DSP
+    - mic:u
     - cfg:u
     - ptm:u
     - ndm:u

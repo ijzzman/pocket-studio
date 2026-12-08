@@ -1,7 +1,0 @@
-/build/
-*.3dsx
-*.elf
-*.ppm
-host-test
-*.cia
-/dist/

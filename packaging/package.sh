@@ -10,9 +10,10 @@ curl --fail --location --retry 3 'https://github.com/Epicpkmn11/bannertool/relea
 echo "e4259c08fe8944ebadd5f4b96f9a8603e5427338074cfc46323fbbc3410d51ed  $tool_dir/bannertool.zip" | sha256sum -c -
 unzip -oj "$tool_dir/bannertool.zip" 'linux-x86_64/bannertool' -d "$tool_dir"
 chmod +x "$tool_dir/makerom" "$tool_dir/bannertool"
+sed 's/@UNIQUE_ID@/0xF8D24/' packaging/pocket-sampler.rsf.in > build/cia/pocket-sampler.rsf
 python3 packaging/assets.py
-"$tool_dir/bannertool" makesmdh -s "Pocket Studio" -l "Pocket Studio Editing Test 05" -p "Pocket Studio" -i build/cia/icon.png -o build/cia/icon.icn
+"$tool_dir/bannertool" makesmdh -s "Pocket Sampler" -l "Pocket Sampler Test 01" -p "Pocket Sampler" -i build/cia/icon.png -o build/cia/icon.icn
 "$tool_dir/bannertool" makebanner -i build/cia/banner.png -a build/cia/banner.wav -o build/cia/banner.bnr
-"$tool_dir/makerom" -f cia -target t -exefslogo -o dist/pocket-studio-test05.cia -elf build/pocket-studio.elf -rsf packaging/pocket-studio.rsf -icon build/cia/icon.icn -banner build/cia/banner.bnr -major 0 -minor 5 -micro 0
-python3 packaging/check-cia.py dist/pocket-studio-test05.cia
-(cd dist && sha256sum pocket-studio-test05.cia pocket-studio-preview.html > SHA256SUMS.txt)
+"$tool_dir/makerom" -f cia -target t -exefslogo -o dist/audio-test01.cia -elf build/pocket-sampler.elf -rsf build/cia/pocket-sampler.rsf -icon build/cia/icon.icn -banner build/cia/banner.bnr -major 0 -minor 1 -micro 0
+python3 packaging/check-cia.py dist/audio-test01.cia
+(cd dist && sha256sum audio-test01.cia > SHA256SUMS.txt)

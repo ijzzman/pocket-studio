@@ -1,0 +1,48 @@
+name: Audio test
+on:
+  push:
+    branches: [audio-test-01]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Portable tests
+        run: |
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Iinclude -fsanitize=undefined -fno-sanitize-recover=all tests/test_sampler.c source/sampler.c -o /tmp/audio-engine-test
+          /tmp/audio-engine-test
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Itests/mock -Iinclude -fsanitize=undefined -fno-sanitize-recover=all tests/test_adapter.c source/sampler.c -o /tmp/audio-adapter-test
+          /tmp/audio-adapter-test
+      - name: Compile
+        run: |
+          docker run --rm -v "$PWD:/work" -w /work devkitpro/devkitarm@sha256:116afba8df8453961de2936ffab20dd441edf4d682856c1ec8b0e53d7ed0bbf5 make -j2
+          sudo chown -R "$(id -u):$(id -g)" build
+      - name: Package
+        run: bash packaging/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audio-test01
+          path: dist/
+          if-no-files-found: error
+  release:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: audio-test01
+          path: dist
+      - name: Publish test artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS.txt
+          gh release create "audio-test01-${GITHUB_RUN_NUMBER}" audio-test01.cia SHA256SUMS.txt --repo "$GH_REPO" --target "$GITHUB_SHA" --title "Audio Test 01" --notes "Experimental audio utility. Hardware verification pending." --prerelease

@@ -19,13 +19,16 @@ def png(path, w, h):
         for x in range(w):
             a, b = x/w, y/h
             c = bg
-            if 0.1 <= a < .9 and .2 <= b < .8:
-                xx, yy = (a-.1)/.8*8, (b-.2)/.6*4
-                i, j = int(xx), int(yy)
-                if .12 < xx-i < .88 and .12 < yy-j < .88:
-                    c = accent if (i+j*3)%5 in (0,1) else inactive
-                    if j == 3 and i%2 == 0:
-                        c = gold
+            # Original abstract waveform / four sample-pad icon.
+            if .08 <= a < .92 and .14 <= b < .64:
+                bar = int((a-.08)/.84*24)
+                height = .04 + .19 * abs(((bar*37)%19)-9)/9
+                if abs(b-.39) <= height and ((a-.08)/.84*24)%1 < .65:
+                    c = accent
+            if .1 <= a < .9 and .72 <= b < .88:
+                xx=(a-.1)/.8*4
+                if .08<xx%1<.92:
+                    c=gold if int(xx)==0 else inactive
             row.extend(c)
         pixels.append(row)
     def chunk(t, data):
