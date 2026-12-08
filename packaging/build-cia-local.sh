@@ -12,9 +12,9 @@ make -j2
 mkdir -p dist build/cia
 sed "s/@UNIQUE_ID@/$SAMPLER_UNIQUE_ID/" packaging/pocket-sampler.rsf.in > build/cia/pocket-sampler.rsf
 python3 packaging/assets.py
-"$BANNERTOOL" makesmdh -s 'Pocket Sampler' -l 'Pocket Sampler Native Test 01' -p 'Pocket Sampler' -i build/cia/icon.png -o build/cia/icon.icn
+"$BANNERTOOL" makesmdh -s 'Pocket Sampler' -l 'Pocket Sampler Audio Test 02' -p 'Pocket Sampler' -i build/cia/icon.png -o build/cia/icon.icn
 "$BANNERTOOL" makebanner -i build/cia/banner.png -a build/cia/banner.wav -o build/cia/banner.bnr
-"$MAKEROM" -f cia -target t -exefslogo -o dist/pocket-sampler-native-test01.cia -elf build/pocket-sampler.elf -rsf build/cia/pocket-sampler.rsf -icon build/cia/icon.icn -banner build/cia/banner.bnr -major 0 -minor 1 -micro 0
-python3 packaging/check-cia.py dist/pocket-sampler-native-test01.cia
-(cd dist && sha256sum pocket-sampler-native-test01.cia > SHA256SUMS.txt)
+"$MAKEROM" -f cia -target t -exefslogo -o dist/audio-test02.cia -elf build/pocket-sampler.elf -rsf build/cia/pocket-sampler.rsf -icon build/cia/icon.icn -banner build/cia/banner.bnr -major 0 -minor 2 -micro 0
+python3 packaging/check-cia.py dist/audio-test02.cia
+(cd dist && sha256sum audio-test02.cia > SHA256SUMS.txt)
 echo 'Package built; target verification pending.'

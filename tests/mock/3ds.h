@@ -37,7 +37,7 @@ typedef struct {int stub;} aptHookCookie;
 #define KEY_RIGHT (1u<<10)
 #define KEY_TOUCH (1u<<11)
 static u64 mock_clock;
-static u32 mock_offset;
+static u32 mock_offset;static u8 mock_gain=48;
 static unsigned char mock_top[400*240*3],mock_bottom[320*240*3];
 static inline u64 osGetTime(void){return mock_clock;}
 static inline void gfxInitDefault(void){}
@@ -70,6 +70,8 @@ static inline u32 micGetSampleDataSize(void){return 508;}
 static inline u32 micGetLastSampleOffset(void){return mock_offset;}
 static inline Result MICU_StartSampling(int a,MICU_SampleRate b,u32 c,u32 d,bool e){(void)a;(void)b;(void)c;(void)d;(void)e;mock_offset=0;return 0;}
 static inline Result MICU_StopSampling(void){return 0;}
+static inline Result MICU_GetGain(u8 *g){*g=mock_gain;return 0;}
+static inline Result MICU_SetGain(u8 g){mock_gain=g;return 0;}
 static inline void hidScanInput(void){}
 static inline u32 hidKeysDown(void){return 0;}
 static inline u32 hidKeysHeld(void){return 0;}

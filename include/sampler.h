@@ -9,27 +9,33 @@
 #define PS_MAX_BEATS 64
 #define PS_POOL_BYTES (12u*1024u*1024u)
 #define PS_MON_CAP 8192u
-#define PS_DELAY_CAP (PS_MAX_RATE/2u+2u)
+#define PS_DELAY_CAP (PS_MAX_RATE*6u+2u)
 #define PS_RACK_MAX 8
 #define PS_Q32 4294967296ULL
 
-typedef enum {FX_DRY,FX_FILTER,FX_DELAY,FX_DRIVE,FX_CRUSH,FX_TREM,FX_COUNT} FxType;
+typedef enum {FX_DRY,FX_FILTER,FX_DELAY,FX_DRIVE,FX_CRUSH,FX_TREM,FX_REVERB,FX_RING,FX_GATE,FX_REPEAT,FX_REVERSE,FX_FLANGE,FX_RESONATE,FX_FREEZE,FX_COUNT} FxType;
 typedef enum {MON_OFF,MON_DRY,MON_WET} Monitor;
-typedef struct {int16_t *pcm;uint32_t frames,rate,start,end;unsigned id,bars;uint32_t marks[PS_MAX_BEATS+1];} Sample;
-typedef struct {int32_t low;int16_t delay[PS_DELAY_CAP];unsigned write,phase,hold_count;int16_t held;} FxState;
-typedef struct {int sample;unsigned volume;bool enabled;} Track;
+typedef struct {int16_t *pcm;uint32_t frames,rate,start,end;unsigned id,bars;bool mapped;uint32_t marks[PS_MAX_BEATS+1];} Sample;
+typedef struct {int32_t low,band;int16_t delay[PS_DELAY_CAP];unsigned write,phase,hold_count,delay_from,delay_to,delay_fade;int16_t held;} FxState;
+typedef enum {MODE_TAPE,MODE_FREE,MODE_SLICE,MODE_STRETCH,MODE_COUNT} PlayMode;
+typedef struct {int sample;unsigned volume;bool enabled;int nudge_ms,pitch;unsigned route,mode,send;uint64_t free_pos,grain[2];unsigned grain_tick;bool grain_ready;uint32_t head;} Track;
 typedef struct {
     Sample pool[PS_MAX_SAMPLES];unsigned count;size_t bytes;
     int selected;bool preview,preview_mapped;uint64_t preview_pos,preview_beat;unsigned preview_bar;unsigned preview_volume;
     Track track[4];bool playing;unsigned bpm,master_volume;uint64_t beat,beat_step;
-    unsigned rate,monitor_volume,gain;Monitor monitor;bool wet,recording,pending;
+    unsigned rate,monitor_volume,gain;bool limiter;unsigned limited,raw_clipping,output_limited;int output_peak;Monitor monitor;bool wet,recording,pending;
     int16_t *take;uint32_t take_len,take_cap,take_rate;
-    FxType fx[2];FxState state[2];bool xy,hold;int x,y;unsigned rack;int32_t rack_state[PS_RACK_MAX];
+    FxType fx[2];FxState state[2],bus_state[2];unsigned param[2][2];bool fx_sync;unsigned preview_route;bool xy,hold;int x,y;unsigned rack;int32_t rack_state[PS_RACK_MAX];
     int16_t monitor_fifo[PS_MON_CAP];unsigned mon_read,mon_count;
-    int16_t scope[512];unsigned scope_write;int input_peak,wet_peak;
+    int16_t scope[512];unsigned scope_write;int raw_peak,input_peak,wet_peak;
     unsigned fifo_overflow,fifo_missing,clipping;bool metronome;uint64_t last_click_beat;unsigned click_left;
 } Sampler;
 extern const char *const ps_fx_names[FX_COUNT];
+extern const char *const ps_fx_params[FX_COUNT][2];
+extern const char *const ps_modes[MODE_COUNT];
+unsigned ps_delay_ms(const Sampler *s,unsigned slot);
+const char *ps_division_name(unsigned p);
+void ps_stop_preview(Sampler *s);
 void ps_init(Sampler *s,unsigned rate);
 void ps_dispose(Sampler *s);
 bool ps_rate(Sampler *s,unsigned rate);
@@ -51,6 +57,10 @@ bool ps_marker(Sample *p,unsigned marker,uint32_t frame);
 bool ps_assign(Sampler *s,unsigned track);
 void ps_start(Sampler *s);
 bool ps_save_take(Sampler *s,const char *folder);
-bool ps_save_map(const Sample *p,const char *folder);
+bool ps_save_map(Sample *p,const char *folder);
+bool ps_crop_copy(Sampler *s,const char *folder,bool normalize);
+bool ps_map_copy(Sampler *s,const char *folder);
+bool ps_save_session(const Sampler *s,const char *folder);
+bool ps_load_session(Sampler *s,const char *folder);
 bool ps_load_pool(Sampler *s,const char *folder);
 #endif
