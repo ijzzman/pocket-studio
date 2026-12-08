@@ -13,6 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Portable tests
         run: |
+          mkdir -p evidence
           gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Iinclude -fsanitize=undefined -fno-sanitize-recover=all tests/test_sampler.c source/sampler.c -o /tmp/audio-engine-test
           /tmp/audio-engine-test
           gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Itests/mock -Iinclude -fsanitize=undefined -fno-sanitize-recover=all tests/test_adapter.c source/sampler.c -o /tmp/audio-adapter-test
