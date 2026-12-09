@@ -12,8 +12,8 @@ unzip -oj "$tool_dir/bannertool.zip" 'linux-x86_64/bannertool' -d "$tool_dir"
 chmod +x "$tool_dir/makerom" "$tool_dir/bannertool"
 sed 's/@UNIQUE_ID@/0xF8D24/' packaging/pocket-sampler.rsf.in > build/cia/pocket-sampler.rsf
 python3 packaging/assets.py
-"$tool_dir/bannertool" makesmdh -s "Pocket Sampler" -l "Pocket Sampler Audio Test 02" -p "Pocket Sampler" -i build/cia/icon.png -o build/cia/icon.icn
+"$tool_dir/bannertool" makesmdh -s "Pocket Sampler" -l "Pocket Sampler Audio Test 03" -p "Pocket Sampler" -i build/cia/icon.png -o build/cia/icon.icn
 "$tool_dir/bannertool" makebanner -i build/cia/banner.png -a build/cia/banner.wav -o build/cia/banner.bnr
-"$tool_dir/makerom" -f cia -target t -exefslogo -o dist/audio-test02.cia -elf build/pocket-sampler.elf -rsf build/cia/pocket-sampler.rsf -icon build/cia/icon.icn -banner build/cia/banner.bnr -major 0 -minor 2 -micro 0
-python3 packaging/check-cia.py dist/audio-test02.cia
-(cd dist && sha256sum audio-test02.cia > SHA256SUMS.txt)
+"$tool_dir/makerom" -f cia -target t -exefslogo -o dist/audio-test03.cia -elf build/pocket-sampler.elf -rsf build/cia/pocket-sampler.rsf -icon build/cia/icon.icn -banner build/cia/banner.bnr -major 0 -minor 2 -micro 1
+python3 packaging/check-cia.py dist/audio-test03.cia
+(cd dist && sha256sum audio-test03.cia > SHA256SUMS.txt)

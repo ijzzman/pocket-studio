@@ -22,6 +22,10 @@ jobs:
           /tmp/audio-performance-test
           gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Itests/mock -Iinclude -fsanitize=undefined -fno-sanitize-recover=all tests/test_ui02.c source/sampler.c -o /tmp/audio-ui-test
           /tmp/audio-ui-test
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Iinclude -fsanitize=undefined -fno-sanitize-recover=all tests/test_precision.c source/sampler.c -o /tmp/audio-precision-test
+          /tmp/audio-precision-test
+          gcc -std=gnu11 -O2 -Wall -Wextra -Werror -Itests/mock -Iinclude -fsanitize=undefined -fno-sanitize-recover=all tests/test_ui03.c source/sampler.c -o /tmp/audio-ui03-test
+          /tmp/audio-ui03-test
       - name: Compile
         run: |
           docker run --rm -v "$PWD:/work" -w /work devkitpro/devkitarm@sha256:116afba8df8453961de2936ffab20dd441edf4d682856c1ec8b0e53d7ed0bbf5 make -j2
@@ -30,7 +34,7 @@ jobs:
         run: bash packaging/package.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: audio-test02
+          name: audio-test03
           path: dist/
           if-no-files-found: error
   release:
@@ -41,7 +45,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: audio-test02
+          name: audio-test03
           path: dist
       - name: Publish test artifact
         env:
@@ -50,4 +54,4 @@ jobs:
         run: |
           cd dist
           sha256sum -c SHA256SUMS.txt
-          gh release create "audio-test02-${GITHUB_RUN_NUMBER}" audio-test02.cia SHA256SUMS.txt --repo "$GH_REPO" --target "$GITHUB_SHA" --title "Audio Test 02" --notes "Experimental audio utility. Hardware verification pending." --prerelease
+          gh release create "audio-test03-${GITHUB_RUN_NUMBER}" audio-test03.cia SHA256SUMS.txt --repo "$GH_REPO" --target "$GITHUB_SHA" --title "Audio Test 03" --notes "Experimental audio utility. Hardware verification pending." --prerelease
