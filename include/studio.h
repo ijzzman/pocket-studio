@@ -16,12 +16,26 @@ typedef struct { PSNote notes[PS_MAX_NOTES]; PSStep steps[PS_STEPS]; uint16_t co
 typedef struct { PSTrack track[PS_TRACKS]; uint16_t bpm; } PSProject;
 typedef struct { int8_t head,last_voice; uint8_t running; uint32_t ordinal,wait; } PSClock;
 typedef struct { uint8_t active,track,pitch,drum; uint32_t phase,inc,target; int32_t remain,glide_delta; uint16_t glide,age; int32_t gain; } PSVoice;
-typedef struct { PSProject p; PSClock clock[PS_TRACKS]; PSVoice voice[PS_VOICES]; uint32_t inc[128],noise,rate; int16_t wave[256]; bool playing; } PSStudio;
+/* Session randomiser settings are deliberately outside the stored note project. */
+typedef struct {
+ uint8_t root,scale,base,octaves,density,rhythm,voices,len_min,len_max,vel_min,vel_max,accent,slide,jump,variation;
+} PSRandom;
+typedef struct { PSRandom settings; uint64_t locks; uint32_t seed; uint8_t amount; } PSLiveRandom;
+typedef struct { int delta,velocity; } PSLiveChange;
+typedef struct { PSProject p; PSLiveRandom live[PS_TRACKS]; PSClock clock[PS_TRACKS]; PSVoice voice[PS_VOICES]; uint32_t inc[128],noise,rate; int16_t wave[256]; bool playing; } PSStudio;
 extern const char *const ps_names[PS_TRACKS];
 extern const char *const ps_drum_names[PS_DRUMS];
 extern const int ps_drum_pitch[PS_DRUMS];
 extern const char *const ps_div_names[6];
 extern const char *const ps_dir_names[4];
+extern const char *const ps_random_scale_names[7];
+void ps_random_defaults(PSRandom *r);
+bool ps_random_in_scale(int pitch,unsigned root,unsigned scale);
+/* Generate replaces unlocked onsets in [first,end), clamped to LAST.
+   Mutate preserves onset/voice count. Capacity failure is atomic. */
+bool ps_random_apply(PSTrack *t,const PSRandom *r,int first,int end,uint64_t locks,bool mutate,uint32_t seed);
+/* Pure, rate-independent per-onset transform; never changes stored notes. */
+PSLiveChange ps_random_live(const PSLiveRandom *r,int track,int step,uint32_t ordinal,int lo,int hi,int count,int velocity);
 void ps_init(PSStudio *s);
 void ps_set_rate(PSStudio *s,unsigned rate);
 void ps_demo(PSStudio *s);

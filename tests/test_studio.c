@@ -74,4 +74,47 @@ int main(void){ps_init(&s);ui_init(&u);assert(s.p.track[0].count==56);assert(s.p
  ui_part(&u,4);u.page=0;for(int j=0;j<12;j++)ui_tap(&u,&s,100,210);ui_tap(&u,&s,48,12);ui_tap(&u,&s,100,210);assert(u.hist_pos==u.hist_count);
  assert(u.hist_pos<=8&&u.hist_count<=8);
  puts("PASS: native ROLL 1/2/4 bars, draw/move/resize, rectangular selection, clipboard, repeat paste and undo/redo");
+ /* Configurable generation, mutation, locks, LAST, capacity and live playback. */
+ ps_demo(&s);ui_init(&u);ui_part(&u,4);PSTrack *t=&s.p.track[4];
+ t->last=15;PSRandom r;ps_random_defaults(&r);r.density=100;r.voices=3;r.octaves=2;r.len_min=r.len_max=4;
+ assert(ps_add(t,0,48,2)&&ps_add(t,15,66,2)&&ps_add(t,32,70,2));t->steps[0].accent=1;
+ PSTrack original=*t,other=*t;
+ assert(ps_random_apply(t,&r,0,16,1u,false,12345));
+ assert(ps_random_apply(&other,&r,0,16,1u,false,12345));assert(!memcmp(t,&other,sizeof *t));
+ assert(ps_find(t,0,48)>=0&&t->steps[0].accent==1&&t->notes[ps_find(t,0,48)].len==2);
+ assert(ps_find(t,15,66)>=0&&ps_find(t,32,70)>=0);
+ for(int k=1;k<15;k++){int count=0;for(unsigned j=0;j<t->count;j++){PSNote n=t->notes[j];if(n.step==k){assert(ps_random_in_scale(n.pitch,r.root,r.scale));assert(n.len<=15-k);count++;}}assert(count==3);}
+ int note_count=t->count;PSTrack generated=*t;r.variation=100;r.scale=1;r.vel_min=r.vel_max=60;
+ assert(ps_random_apply(t,&r,0,16,1u,true,55));assert(t->count==note_count);
+ assert(ps_find(t,0,48)>=0&&ps_find(t,15,66)>=0&&ps_find(t,32,70)>=0);
+ for(int k=1;k<15;k++){int count=0;for(unsigned j=0;j<t->count;j++)if(t->notes[j].step==k){assert(ps_random_in_scale(t->notes[j].pitch,0,1));count++;}assert(count==3&&t->steps[k].vel==60);}
+ r.variation=0;other=*t;assert(!ps_random_apply(t,&r,0,16,1u,true,55));assert(!memcmp(t,&other,sizeof *t));
+ assert(!ps_random_apply(t,&r,16,32,0,false,55));assert(!memcmp(t,&other,sizeof *t));
+ /* A completely full track with no writable capacity remains byte-identical. */
+ memset(&other,0,sizeof other);other.last=64;for(int k=1;k<=6;k++)for(int p=0;p<128;p++)assert(ps_add(&other,k,p,1));
+ original=other;r.density=100;r.voices=1;r.rhythm=0;assert(!ps_random_apply(&other,&r,0,1,0,false,7));assert(!memcmp(&other,&original,sizeof other));
+ /* Direct random panel interaction, in-place changes while playing and undo. */
+ ps_demo(&s);ui_init(&u);ui_part(&u,4);t=&s.p.track[4];t->last=15;ps_add(t,0,48,1);
+ u.selected[48][0]=1;ps_start(&s);run(1);PSClock clock=s.clock[4];
+ ui_tap(&u,&s,145,12);assert(u.overlay==3);ui_tap(&u,&s,150,102);assert(u.random[4].density==75);
+ ui_tap(&u,&s,60,194);assert(u.random_result==1&&s.playing&&ps_find(t,0,48)>=0);assert(!memcmp(&clock,&s.clock[4],sizeof clock));
+ assert(t->count>1);ui_tap(&u,&s,48,12);assert(t->count==1);ui_tap(&u,&s,78,12);assert(t->count>1);
+ ui_tap(&u,&s,235,194);assert(u.random_result==2&&s.playing);
+ for(unsigned th=0;th<5;th++){u.theme=th;ui_draw(&u,&s,true,false);if(th==2)for(size_t j=0;j<sizeof ps_bottom;j+=3)assert(ps_bottom[j]==ps_bottom[j+1]&&ps_bottom[j]==ps_bottom[j+2]);}
+ /* Isolate a one-step pattern: live output differs in the actual voice and
+    never modifies project notes or timing, even across audio rates. */
+ ps_soundcheck(&s);ui_init(&u);ui_part(&u,4);for(int k=0;k<8;k++)ps_clear(&s.p.track[k],0,64,-1);
+ t=&s.p.track[4];t->last=1;assert(ps_add(t,0,48,1));t->steps[0].vel=100;
+ PSLiveRandom *live=&s.live[4];ps_random_defaults(&live->settings);live->settings.base=60;live->settings.vel_min=live->settings.vel_max=60;live->amount=100;live->seed=123;
+ saved=s.p;
+ for(unsigned z=0;z<3;z++){ps_set_rate(&s,(unsigned[]){16000,24000,32000}[z]);ps_start(&s);run(1);
+  PSLiveChange expected=ps_random_live(live,4,0,0,48,48,1,100);int v=s.clock[4].last_voice;
+  assert(v>=0&&s.voice[v].pitch==48+expected.delta&&s.voice[v].pitch>=60&&s.voice[v].pitch<72);
+  assert(s.voice[v].gain==60*1900/127);run(s.rate/8);assert(ps_head(&s,4)==0);assert(!memcmp(&saved,&s.p,sizeof saved));}
+ live->locks=1;assert(ps_random_live(live,4,0,3,48,48,1,100).delta==0);
+ live->locks=0;live->amount=0;ps_start(&s);run(1);assert(s.voice[s.clock[4].last_voice].pitch==48);
+ live->amount=100;live->settings.base=48;live->settings.octaves=3;for(uint32_t k=0;k<100;k++){PSLiveChange m=ps_random_live(live,4,0,k,60,67,3,100);assert(m.delta%12==0&&60+m.delta>=48&&67+m.delta<=83);}
+ assert(!memcmp(&saved,&s.p,sizeof saved));
+ (void)generated;
+ puts("PASS: scale randomisation, locked steps, LAST, capacity, mutate, live UI and rate-independent non-destructive playback");
  return 0;}

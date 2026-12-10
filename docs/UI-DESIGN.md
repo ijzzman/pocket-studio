@@ -69,3 +69,6 @@ v0.7.2 is the current visual candidate. Do not mark the UI rules as hardware-val
 - Same data model, bounded memory, no extra DSP. Hardware test original first; compare CFG counters. Keep earlier working CIA releases.
 
 Reusable tool: [tools/preview](../tools/preview/README.md), built and published by CI. The hardware photo itself remains in the private chat; the public toolkit stores only numeric palette samples. Validate 100 framebuffers including roll zooms and tools. Keep unported features listed in roadmap.
+
+## Native Test 06 randomiser overlay
+R1 on melodic parts opens the dedicated panel in y47–216 (same global toolbar/part row/nav). 3 columns ×5 rows, 97×20 px buttons, 22 px row pitch. Root, scale, low octave, range, density, rhythmic weighting, voicing, length, velocity, accents, slides, jumps, mutate strength, selected onset lock, live amount. Bottom GENERATE/MUTATE buttons; status on final text line. Existing 5×7 font and semantic palettes, no new microfont. Live indication on upper status line. Test all five themes and native/WASM parity including panel; physical usability pending.

@@ -71,16 +71,16 @@ static const char*const ns[]={"C","C#","D","Eb","E","F","F#","G","Ab","A","Bb","
 static void note_name(char*b,size_t n,int p){snprintf(b,n,"%s%d",ns[p%12],p/12-1);}
 static void label(int x,int y,int p){char b[12];note_name(b,sizeof b,p);text(x,y,b,TEXT);}
 static bool hit(PSTrack*t,int st,int pitch){return pitch<0?t->steps[st].accent:ps_find(t,st,pitch)>=0;}
-void ui_init(PSUI*u){memset(u,0,sizeof(*u));u->part=2;u->base=48;u->pitch=48;u->buffer_mode=1;u->fps_mode=1;u->queue_min=3;u->theme=1;u->scale=2;u->octave=3;u->zoom=4;u->last_paste=-1;}
+void ui_init(PSUI*u){memset(u,0,sizeof(*u));u->part=2;u->base=48;u->pitch=48;u->buffer_mode=1;u->fps_mode=1;u->queue_min=3;u->theme=1;u->scale=2;u->octave=3;u->zoom=4;u->last_paste=-1;u->random_seed=0x2d0b7631u;for(int i=0;i<8;i++){ps_random_defaults(&u->random[i]);u->random_lock[i]=1;}}
 void ui_part(PSUI*u,int i){u->part=cl(i,0,7);u->overlay=0;u->dragging=false;clear_sel(u);if(!u->part&&(u->page==4||u->page==5))u->page=0;}
-static void draw_top(PSUI*u,PSStudio*s,bool audio,bool newer){fb=ps_top;width=400;rect(0,0,400,240,BG);char b[80];if(theme_id==3)rect(4,4,392,15,MINT);unsigned title=theme_id==3?0xffffffu:MINT_INK;text(10,8,"POCKET STUDIO / EDIT TEST 05",title);text(278,8,audio?"NDSP READY":"NO DSP AUDIO",theme_id==3?title:audio?MINT_INK:RED_INK);if(theme_id==4)rect(7,24,52,19,0x462222u);snprintf(b,sizeof(b),"%d",s->p.bpm);textsize(10,26,b,theme_id==4?0xff7966u:TEXT,2);text(61,32,"BPM",MUTED);snprintf(b,sizeof(b),"%02d %s",u->part+1,ps_names[u->part]);text(118,29,b,TEXT);text(327,29,s->playing?"PLAY":"STOP",MINT_INK);rect(98+u->bar*72,47,72,3,GOLD);/* Build step occupancy once per track instead of scanning notes for every cell. */
+static void draw_top(PSUI*u,PSStudio*s,bool audio,bool newer){fb=ps_top;width=400;rect(0,0,400,240,BG);char b[80];if(theme_id==3)rect(4,4,392,15,MINT);unsigned title=theme_id==3?0xffffffu:MINT_INK;text(10,8,"POCKET STUDIO / RAND TEST 06",title);text(278,8,audio?"NDSP READY":"NO DSP AUDIO",theme_id==3?title:audio?MINT_INK:RED_INK);if(theme_id==4)rect(7,24,52,19,0x462222u);snprintf(b,sizeof(b),"%d",s->p.bpm);textsize(10,26,b,theme_id==4?0xff7966u:TEXT,2);text(61,32,"BPM",MUTED);snprintf(b,sizeof(b),"%02d %s",u->part+1,ps_names[u->part]);text(118,29,b,TEXT);text(327,29,s->playing?"PLAY":"STOP",MINT_INK);rect(98+u->bar*72,47,72,3,GOLD);/* Build step occupancy once per track instead of scanning notes for every cell. */
  bool onset[8][64]={{false}};uint16_t drums[64]={0};for(int i=0;i<8;i++){const PSTrack*p=&s->p.track[i];for(int n=0;n<p->count;n++){PSNote v=p->notes[n];if(v.step>=64)continue;onset[i][v.step]=true;if(i==0)for(int lane=0;lane<11;lane++)if(v.pitch==ps_drum_pitch[lane]){drums[v.step]|=(uint16_t)(1u<<lane);break;}}}for(int j=0;j<64;j++)if(s->p.track[0].steps[j].accent)drums[j]|=1u<<11;
  int rows=u->part==0?12:8,rh=u->part==0?12:18;for(int i=0;i<rows;i++){int t=u->part==0?0:i;PSTrack*p=&s->p.track[t];int y=54+i*rh;rect(7,y,87,rh-2,(u->part==0?i==u->lane:i==u->part)?SELECTED:PANEL);text(10,y+(rh-7)/2,u->part==0?ps_drum_names[i]:ps_names[i],(u->part==0?i==11:i==u->part)?GOLD_INK:TEXT);for(int j=0;j<64;j++){bool on=u->part==0?(drums[j]&(1u<<i))!=0:onset[i][j];int x=98+j*9/2,ww=(j+1)*9/2-j*9/2-1;rect(x,y,ww,rh-2,j>=p->last?(on?INACTIVE:IDLE):(on?(u->part==0&&i==11?GOLD:colors[t]):j%4==0?ALT:GRID));}if(u->part==0||i==u->part)outline(97,y-1,p->last*9/2+1,rh,MINT);int h=ps_head(s,t);if(h>=0)rect(98+h*9/2+1,y,1,rh-2,HEAD);}
  for(int j=1;j<4;j++)rect(97+j*72,51,1,148,MUTED);
- PSTrack*p=&s->p.track[u->part];int head=ps_head(s,u->part);if(head<0)snprintf(b,sizeof(b),"LOOP 1-%d / IDLE / EDIT BAR %d",p->last,u->bar+1);else snprintf(b,sizeof(b),"LOOP 1-%d / STEP %d / EDIT BAR %d",p->last,head+1,u->bar+1);text(10,209,b,MUTED);text(10,224,newer?"NEW 3DS":"ORIGINAL 3DS",MUTED);text(180,224,theme_names[theme_id],MUTED);}
+ PSTrack*p=&s->p.track[u->part];int head=ps_head(s,u->part);if(head<0)snprintf(b,sizeof(b),"LOOP 1-%d / IDLE / EDIT BAR %d",p->last,u->bar+1);else snprintf(b,sizeof(b),"LOOP 1-%d / STEP %d / EDIT BAR %d",p->last,head+1,u->bar+1);text(10,209,b,MUTED);text(10,224,newer?"NEW 3DS":"ORIGINAL 3DS",MUTED);text(180,224,theme_names[theme_id],MUTED);if(s->live[u->part].amount){snprintf(b,sizeof b,"LIVE RND %u%%",s->live[u->part].amount);text(300,224,b,MINT_INK);}}
 static void draw_controls(PSUI*u,PSStudio*s){char b[30];
  const char*items[]={s->playing?"\002":"\001","\003","\004","CLR","R1","R2","CP","PS","..."};
- for(int j=0;j<9;j++){bool on=j==0||(j==1&&u->hist_pos)||(j==2&&u->hist_pos<u->hist_count)||(j==7&&u->clip_kind)||(j==8&&u->overlay==2);button_size(tool_x[j],4,tool_w[j],20,items[j],on,MINT,j<3?2:1);}
+ for(int j=0;j<9;j++){bool on=j==0||(j==1&&u->hist_pos)||(j==2&&u->hist_pos<u->hist_count)||(j==4&&u->overlay==3)||(j==7&&u->clip_kind)||(j==8&&u->overlay==2);button_size(tool_x[j],4,tool_w[j],20,items[j],on,MINT,j<3?2:1);}
  for(int i=0;i<8;i++)button(4+i*39,PART_Y,37,PART_H,shortnames[i],i==u->part,colors[i]);
  for(int j=0;j<6;j++)button(4+52*j,218,50,20,nav_label[j],u->page==nav_page[j],MINT);
  if(u->page==4)return;
@@ -101,7 +101,43 @@ static void draw_keys(PSUI*u,PSStudio*s){char b[20];PSTrack*t=&s->p.track[u->par
  for(int i=0;i<12;i++){int p=key_pitch(u,i),x=4+(i%6)*52,y=78+(i/6)*68;note_name(b,sizeof b,p);unsigned face=(p%12==(int)u->root)?GOLD:colors[u->part];button_size(x,y,50,64,b,true,face,2);if(ps_find(t,st,p)>=0){outline(x+2,y+2,46,60,contrast(face));rect(x+4,y+4,4,4,contrast(face));}}
 }
 
-static void draw_bottom(PSUI*u,PSStudio*s){fb=ps_bottom;width=320;rect(0,0,320,240,BG);draw_controls(u,s);char b[24];PSTrack*t=&s->p.track[u->part];int q=u->bar*16,selected=q+u->step;unsigned col=colors[u->part];if(u->page==4){draw_keys(u,s);goto popup;}if(u->page==2||u->page==3)goto popup;
+/* R1 opens this panel on melodic parts. A locked ROLL selection protects
+   entire onset steps, including shared accent/slide/velocity metadata. */
+static uint64_t random_locks(const PSUI*u,const PSTrack*t){
+ uint64_t locks=0;if(!u->random_lock[u->part])return 0;
+ for(unsigned j=0;j<t->count;j++)if(is_sel(u,t->notes[j]))locks|=(uint64_t)1<<t->notes[j].step;
+ return locks;
+}
+static void draw_random(PSUI*u,PSStudio*s){
+ PSRandom*r=&u->random[u->part];PSTrack*t=&s->p.track[u->part];char b[32],nn[12];
+ rect(4,47,312,169,POPUP);outline(4,47,312,169,MUTED);
+ snprintf(b,sizeof b,"RANDOM / BAR %d",u->bar+1);text(12,54,b,MINT_INK);
+ button(251,50,60,17,"CLOSE",false,MINT);
+ for(int j=0;j<15;j++){
+  bool on=false;switch(j){
+  case 0:snprintf(b,sizeof b,"ROOT %s",ns[r->root]);break;
+  case 1:snprintf(b,sizeof b,"SCL %s",ps_random_scale_names[r->scale]);break;
+  case 2:note_name(nn,sizeof nn,r->base);snprintf(b,sizeof b,"LOW %s",nn);break;
+  case 3:snprintf(b,sizeof b,"RANGE %u OCT",r->octaves);break;
+  case 4:snprintf(b,sizeof b,"DENS %u%%",r->density);break;
+  case 5:snprintf(b,sizeof b,"RHY %s",(const char*[]){"EVEN","BEAT","OFFBEAT"}[r->rhythm]);break;
+  case 6:snprintf(b,sizeof b,"VOICE %s",(const char*[]){"MONO","DUO","TRIAD"}[r->voices-1]);break;
+  case 7:snprintf(b,sizeof b,"LEN %u-%u",r->len_min,r->len_max);break;
+  case 8:snprintf(b,sizeof b,"VEL %u-%u",r->vel_min,r->vel_max);break;
+  case 9:snprintf(b,sizeof b,"ACC %u%%",r->accent);break;
+  case 10:snprintf(b,sizeof b,"SLD %u%%",r->slide);break;
+  case 11:snprintf(b,sizeof b,"JUMP %u%%",r->jump);break;
+  case 12:snprintf(b,sizeof b,"MUT %u%%",r->variation);break;
+  case 13:{uint64_t m=random_locks(u,t);int n=0;while(m){n+=(int)(m&1u);m>>=1;}on=u->random_lock[u->part]!=0;snprintf(b,sizeof b,on?"LOCK %d STEPS":"LOCK OFF",n);break;}
+  default:on=s->live[u->part].amount!=0;if(on)snprintf(b,sizeof b,"LIVE %u%%",s->live[u->part].amount);else snprintf(b,sizeof b,"LIVE OFF");break;
+  }
+  button(10+(j%3)*101,70+(j/3)*22,97,20,b,on,j==14?MINT:GOLD);
+ }
+ button(10,183,146,23,"GENERATE",true,MINT);button(161,183,146,23,"MUTATE",true,GOLD);
+ const char*status=u->random_result<0?"NO CHANGE / CHECK LOOP OR LOCKS":u->random_result==1?"GENERATED / UNDO AVAILABLE":u->random_result==2?"MUTATED / UNDO AVAILABLE":"LIVE VARIES PITCH / VELOCITY";
+ text(11,208,status,MUTED);
+}
+static void draw_bottom(PSUI*u,PSStudio*s){fb=ps_bottom;width=320;rect(0,0,320,240,BG);draw_controls(u,s);char b[24];PSTrack*t=&s->p.track[u->part];int q=u->bar*16,selected=q+u->step;unsigned col=colors[u->part];if(u->overlay==3){draw_random(u,s);return;}if(u->page==4){draw_keys(u,s);goto popup;}if(u->page==2||u->page==3)goto popup;
  int count=view_count(u),start=view_start(u);
  for(int j=0;j<count;j++){if(count>16&&j%4)continue;int x=step_x(j,count),w=step_x(j+(count>16?4:1),count)-x;snprintf(b,sizeof b,"%d",j%16+1);text(x+(w-((int)strlen(b)*6-1))/2,(u->part?STEP_Y:DRUM_STEP_Y)+2,b,start+j==selected?GOLD_INK:MUTED);}
  if(u->part==0||u->page==1){if(u->part==0){for(int i=0;i<12;i++)button(4+i*26,DRUM_Y,24,DRUM_H,ps_drum_names[i],i==u->lane,i==11?GOLD:col);}else{for(int j=0;j<16;j++){bool on=false;for(int n=0;n<t->count;n++)if(t->notes[n].step==q+j)on=true;rect(28+j*18,XOX_Y,16,XOX_H,on?col:OFF);if(j==u->step)outline(28+j*18,XOX_Y,16,XOX_H,GOLD);}}text(4,109,u->part==0?"TRG":"SEL",MUTED);text(4,128,"ACC",GOLD_INK);if(u->part)text(4,148,"SLD",MUTED);text(4,168,"VEL",MUTED);
@@ -184,16 +220,70 @@ static void transform_scope(PSUI*u,PSStudio*s,int shift,int pitch){
 static void setlast(PSUI*u,PSStudio*s,int n){undo_save(u,s);s->p.track[u->part].last=cl(n,1,64);ps_reset_part(s,u->part);}
 static void vel(PSStep*a){a->vel=a->vel==20?60:a->vel==60?100:a->vel==100?120:20;}
 static unsigned ui_rng=0x9de56u;static unsigned rnd(void){ui_rng^=ui_rng<<13;ui_rng^=ui_rng>>17;ui_rng^=ui_rng<<5;return ui_rng;}
+static unsigned cycle25(unsigned n){return n>=100?0:n+25;}
+static void sync_random(PSUI*u,PSStudio*s){
+ int i=u->part;PSLiveRandom*l=&s->live[i];
+ l->settings=u->random[i];l->locks=random_locks(u,&s->p.track[i]);l->amount=u->live_amount[i];
+ l->seed=0x4a771d29u+(uint32_t)i*0x12345u;
+}
+static void random_tap(PSUI*u,PSStudio*s,int x,int y){
+ int i=u->part;PSRandom*r=&u->random[i];PSTrack*t=&s->p.track[i];
+ if(inside(x,y,251,50,60,17)){u->overlay=0;return;}
+ if(y>=70&&y<180&&x>=10&&x<311){
+  int row=(y-70)/22,col=(x-10)/101;
+  if(row>=5||col>=3||(y-70)%22>=20||(x-10)%101>=97)return;
+  switch(row*3+col){
+  case 0:r->root=(r->root+1)%12;break;
+  case 1:r->scale=(r->scale+1)%7;break;
+  case 2:r->base=r->base>=108?24:r->base+12;break;
+  case 3:r->octaves=r->octaves>=3?1:r->octaves+1;break;
+  case 4:r->density=r->density>=100?0:r->density+25;break;
+  case 5:r->rhythm=(r->rhythm+1)%3;break;
+  case 6:r->voices=r->voices>=3?1:r->voices+1;break;
+  case 7:
+   if(r->len_min==2){r->len_min=1;r->len_max=8;}
+   else if(r->len_max==1)r->len_max=2;
+   else if(r->len_max==2)r->len_max=4;
+   else if(r->len_max==4)r->len_min=2;
+   else r->len_max=1;
+   break;
+  case 8:
+   if(r->vel_min==60&&r->vel_max==120){r->vel_min=20;}
+   else if(r->vel_min==20){r->vel_min=100;r->vel_max=100;}
+   else if(r->vel_min==100){r->vel_min=60;r->vel_max=100;}
+   else r->vel_max=120;
+   break;
+  case 9:r->accent=cycle25(r->accent);break;
+  case 10:r->slide=cycle25(r->slide);break;
+  case 11:r->jump=cycle25(r->jump);break;
+  case 12:r->variation=cycle25(r->variation);break;
+  case 13:u->random_lock[i]^=1;break;
+  case 14:u->live_amount[i]=cycle25(s->live[i].amount);break;
+  }
+  u->random_result=0;sync_random(u,s);return;
+ }
+ bool gen=inside(x,y,10,183,146,23),mut=inside(x,y,161,183,146,23);
+ if(gen||mut){
+  static PSTrack candidate;candidate=*t;
+  u->random_seed+=0x9e3779b9u;
+  if(ps_random_apply(&candidate,r,u->bar*16,u->bar*16+16,random_locks(u,t),mut,u->random_seed)){
+   undo_save(u,s);*t=candidate;u->random_result=gen?1:2;
+   /* Keep clocks and current voices running. New onsets use edited data. */
+  }else u->random_result=-1;
+ }
+}
 void ui_tap(PSUI*u,PSStudio*s,int x,int y){PSTrack*t=&s->p.track[u->part];int q=u->bar*16,k=q+u->step;
  if(y>=4&&y<24){int cmd=-1;for(int j=0;j<9;j++)if(inside(x,y,tool_x[j],4,tool_w[j],20))cmd=j;
  if(cmd==0){if(s->playing)ps_stop(s);else ps_start(s);}
  else if(cmd==1)history_step(u,s,false);else if(cmd==2)history_step(u,s,true);
  else if(cmd==3)clear_scope(u,s);
+ else if(cmd==4&&u->part){u->overlay=u->overlay==3?0:3;u->random_result=0;u->live_amount[u->part]=s->live[u->part].amount;}
  else if(cmd==4||cmd==5){undo_save(u,s);clear_sel(u);if(cmd==4){if(!u->part&&u->lane==11){for(int i=q;i<q+16;i++)t->steps[i].accent=rnd()%4==0;}else{int pitch=u->part?u->base:ps_drum_pitch[u->lane];ps_clear(t,q,q+16,u->part?-1:pitch);for(int i=q;i<q+16;i++)if(rnd()%4==0)ps_add(t,i,u->part?pitch+(int)(rnd()%12):pitch,1);}}else for(int i=q;i<q+16;i++)t->steps[i].vel=(uint8_t[]){20,60,100,120}[rnd()%4];}
  else if(cmd==6)copy_scope(u,s);else if(cmd==7)paste_scope(u,s,q);else if(cmd==8)u->overlay=u->overlay==2?0:2;
  return;}
  if(y>=PART_Y&&y<PART_Y+PART_H){if(x>=4&&x<316&&(x-4)%39<37)ui_part(u,(x-4)/39);return;}
  if(y>=218&&y<238){for(int j=0;j<6;j++)if(inside(x,y,4+52*j,218,50,20)){u->page=nav_page[j];if(!u->part&&(u->page==4||u->page==5))ui_part(u,1);u->overlay=0;u->dragging=false;clear_sel(u);break;}return;}
+ if(u->overlay==3){random_tap(u,s,x,y);return;}
  if(u->overlay==2){if(inside(x,y,251,50,60,17)){u->overlay=0;return;}
  for(int j=0;j<8;j++)if(inside(x,y,10+(j%2)*151,83+(j/2)*31,147,27)){
  u->overlay=0;

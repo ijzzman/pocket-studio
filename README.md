@@ -1,3 +1,14 @@
+# Pocket Studio — native randomisation Test 06
+
+MIDI-first sequencer, not a sampler or audio workstation. This test extends the existing Test 05 editor and unchanged monitoring synth with configurable note generation, mutation and real-time variation.
+
+## Test 06 quick use
+- Select a melodic part (e.g. BASS). Start PLAY, then tap R1. Tap parameter tiles to cycle choices. GENERATE replaces unlocked note onsets within the current bar and active LAST; MUTATE changes a percentage of existing onset steps, retaining rhythm and number of notes at each onset. Both are one undo transaction, keep playback running and retain notes outside the scope. ROLL SEL before R1 protects selected onset steps including their shared modifiers when LOCK is on.
+- Root/scale (chromatic, major, minor, Dorian, Mixolydian, minor pentatonic, harmonic minor), lower octave, 1–3 octave range, density, beat/offbeat weighting, mono/duo/triad, length/velocity range, accent/slide probability, octave jump and mutation strength. Chord generation uses scale-degree thirds where space permits. Duration is capped at end of edited active bar. Slide is a requested step flag, not a guarantee of glide across rests. Higher pitches may be outside the one-octave editor view; use O-/O+.
+- LIVE cycles OFF/25/50/75/100% per melodic track. It varies upcoming single-note pitches in scale and velocity, shifts chords only by whole octaves within range, and respects locks captured when settings change. It keeps stored notes, rhythm, gate, accent/slide and phase intact. Existing audio buffers add latency; no physical MIDI transport yet. Close the panel, keep playing and return to it to disable. Settings are session-only. DEMO/CHECK reset live effects. LIVE is not yet a general reorderable MIDI FX rack. GENERATE/MUTATE commit directly; undo instead of a separate audition/commit dialog.
+- Drum R1 and R2 quick velocity remain unchanged. Preserve all earlier releases; original hardware retest pending. No new sample engine, audio FX, project saving or full MIDI scheduler. Queued CSND probe remains separate and is not included in this CIA.
+
+## Earlier Test 05 documentation
 # Pocket Studio
 Nintendo 3DS sequencer and groovebox
 
